@@ -1,5 +1,5 @@
 // 고른 사진 파일을 JPEG로 줄여서 { dataUrl(화면 표시용), base64(서버 전송용) } 로 바꾸기
-export function fileToJpeg(file, maxSide = 1280, quality = 0.8) {
+export function fileToJpeg(file, maxSide = 1600, quality = 0.85) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const img = new Image();

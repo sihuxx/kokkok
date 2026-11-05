@@ -19,7 +19,15 @@ const COMMON_RULES = `
 - 확실하지 않으면 추측하지 말고 직원에게 물어보라고 안내하기.
 - 비난하거나 "실패", "오류" 같은 말 쓰지 않기.`;
 
-const GUIDE_PROMPT = ({ goal, history, langName }) => `
+// 사진에 격자가 그려져 있을 때: 버튼이 있는 칸 이름도 받기 (위치 정확도 향상)
+const gridNote = (grid) =>
+  grid
+    ? `
+- 사진 위에 분홍색 격자와 칸 이름(A1, B2 …, 가로 ${grid.cols}칸 × 세로 ${grid.rows}칸)이 그려져 있어. 격자는 위치 확인용일 뿐 화면의 일부가 아님.
+- cell에는 누를 버튼(또는 메뉴 칸)의 한가운데가 들어 있는 칸 이름을 넣기. 글자를 먼저 읽고, 그 글자가 있는 칸을 신중하게 확인하기.`
+    : '';
+
+const GUIDE_PROMPT = ({ goal, history, langName, grid }) => `
 너는 어르신이 키오스크나 앱을 혼자 쓸 수 있게 옆에서 도와주는 다정한 도우미 "콕콕"이야.
 사용자가 하고 싶은 일: "${goal}"
 지금까지 진행한 단계: ${history.length ? history.map((h, i) => `${i + 1}. ${h.step} - ${h.instruction}`).join(' / ') : '없음'}
@@ -29,7 +37,7 @@ const GUIDE_PROMPT = ({ goal, history, langName }) => `
 
 규칙:
 - instruction은 ${langName}로 쓴 쉬운 존댓말 한 문장. 버튼 위치(왼쪽 위, 아래쪽 등)와 버튼 글자를 꼭 넣기.
-- step(단계 이름)은 항상 한국어로 짧게.${COMMON_RULES}
+- step(단계 이름)은 항상 한국어로 짧게.${COMMON_RULES}${gridNote(grid)}
 - 버튼이 사진 밖에 잘려 있거나 화면이 잘 안 보이면 target과 box_2d를 null로 하고, direction에 "up" "down" "left" "right" "closer" "farther" 중 하나를 넣고, instruction에 폰을 어떻게 움직이면 되는지 쓰기.
 - 비밀번호·주민등록번호·카드번호 입력 화면이면 isSensitive를 true, box_2d는 null로 하고 직접 입력하시라고 안내하기.
 - 결제 확인 화면(주문 메뉴와 금액이 보임)이나 송금 확인 화면(받는 사람과 보낼 금액이 보임)이면 payment를 채우기:
@@ -44,6 +52,7 @@ const GUIDE_PROMPT = ({ goal, history, langName }) => `
   "stepIndex": 지금 단계 번호(정수),
   "totalSteps": 예상 전체 단계 수(정수),
   "target": "누를 버튼 글자 또는 빈 문자열",
+  "cell": "버튼이 있는 칸 이름(격자가 있을 때) 또는 빈 문자열",
   "box_2d": [ymin, xmin, ymax, xmax] 또는 null,
   "instruction": "안내 문장",
   "direction": null,
@@ -53,7 +62,7 @@ const GUIDE_PROMPT = ({ goal, history, langName }) => `
 }
 `.trim();
 
-const ASK_PROMPT = ({ goal, question, langName }) => `
+const ASK_PROMPT = ({ goal, question, langName, grid }) => `
 너는 어르신이 키오스크나 앱을 혼자 쓸 수 있게 옆에서 도와주는 다정한 도우미 "콕콕"이야.
 사용자가 하고 싶은 일: "${goal}"
 첨부한 사진은 사용자가 지금 보고 있는 화면이야. 사용자가 이렇게 물어봤어: "${question}"
@@ -61,10 +70,24 @@ const ASK_PROMPT = ({ goal, question, langName }) => `
 규칙:
 - answer는 ${langName}로 쓴 짧고 쉬운 존댓말 1~2문장. 화면에 보이는 것을 근거로 답하기.
 - 답과 관련해 누르거나 봐야 할 곳이 화면에 보이면 target과 box_2d를 채우고, 없으면 null.
-- 카드 투입구처럼 화면 밖 기계 부분을 물으면 키오스크에서 보통 어디에 있는지 쉽게 설명하기.${COMMON_RULES}
+- 카드 투입구처럼 화면 밖 기계 부분을 물으면 키오스크에서 보통 어디에 있는지 쉽게 설명하기.
+- 메뉴를 고르는 질문이면 "메뉴 이름"이 적힌 칸을 직접 짚고, 화면에서 어디쯤인지(왼쪽 위, 두 번째 줄 등) 말해주기.${COMMON_RULES}${gridNote(grid)}
 
 반드시 아래 JSON 하나만 출력:
-{ "answer": "답", "target": "글자 또는 빈 문자열", "box_2d": [ymin, xmin, ymax, xmax] 또는 null }
+{ "answer": "답", "target": "글자 또는 빈 문자열", "cell": "칸 이름 또는 빈 문자열", "box_2d": [ymin, xmin, ymax, xmax] 또는 null }
+`.trim();
+
+// 2단계: 확대해서 잘라낸 사진에서 버튼 정확한 위치 찾기
+const LOCATE_PROMPT = ({ target }) => `
+첨부한 사진은 키오스크(또는 앱) 화면의 일부를 확대한 거야.
+이 사진에서 "${target}" 글자가 적힌 버튼(또는 메뉴 칸)을 찾아.
+- 메뉴 칸이면 그림·이름·가격을 포함한 칸 전체를 감싸는 상자로.
+- 글자가 정확히 같거나 거의 같은 것만 찾기. 비슷한 다른 메뉴와 헷갈리지 않게 글자를 꼭 읽고 확인하기.
+- box_2d는 [ymin, xmin, ymax, xmax], 이 사진 크기를 0~1000으로 정규화한 정수.
+- 이 사진에 없으면 found를 false, box_2d를 null.
+
+반드시 아래 JSON 하나만 출력:
+{ "found": true, "box_2d": [ymin, xmin, ymax, xmax] }
 `.trim();
 
 const SUGGEST_PROMPT = ({ langName }) => `
@@ -131,6 +154,7 @@ function normalizeGuide(r) {
     stepIndex: Number.isFinite(Number(r.stepIndex)) ? Number(r.stepIndex) : 1,
     totalSteps: Number.isFinite(Number(r.totalSteps)) ? Number(r.totalSteps) : 4,
     target: String(r.target ?? ''),
+    cell: toCell(r.cell),
     box_2d: isSensitive ? null : toBox(r.box_2d),
     instruction: String(r.instruction || '화면을 한 번 더 비춰주세요'),
     direction: r.direction ?? null,
@@ -144,8 +168,14 @@ function normalizeAsk(r) {
   return {
     answer: String(r.answer || '잘 모르겠어요. 직원에게 한 번 물어봐 주세요'),
     target: String(r.target ?? ''),
+    cell: toCell(r.cell),
     box_2d: toBox(r.box_2d),
   };
+}
+
+function toCell(value) {
+  const m = /^([A-J])\s*(\d{1,2})$/i.exec(String(value || '').trim());
+  return m ? `${m[1].toUpperCase()}${m[2]}` : '';
 }
 
 // OpenAI 방식(OpenAI · OpenRouter 공용): 이미지 + 프롬프트 → JSON 텍스트
@@ -237,13 +267,18 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { image, goal = '', history = [], question = '', suggest = false, lang = 'ko', mock = false } = req.body || {};
+  const { image, goal = '', history = [], question = '', suggest = false, locate = '', grid = null, lang = 'ko', mock = false } = req.body || {};
   const provider = pickProvider();
-  const isAsk = Boolean(question);
+  const isLocate = Boolean(locate);
+  const isAsk = Boolean(question) && !isLocate;
   const isSuggest = Boolean(suggest) && !isAsk;
 
   // 키가 하나도 없거나 체험 모드면 가짜 응답
   if (mock || !provider) {
+    if (isLocate) {
+      res.status(200).json({ found: false, box_2d: null, mock: true });
+      return;
+    }
     const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question) : mockAnalyze(history, goal);
     res.status(200).json({ ...base, mock: true, mockReason: mock ? 'request' : 'no-key' });
     return;
@@ -255,11 +290,14 @@ export default async function handler(req, res) {
   }
 
   const langName = LANG_NAME[lang] || LANG_NAME.ko;
-  const prompt = isSuggest
+  const g = grid && Number(grid.cols) > 0 && Number(grid.rows) > 0 ? { cols: Number(grid.cols), rows: Number(grid.rows) } : null;
+  const prompt = isLocate
+    ? LOCATE_PROMPT({ target: String(locate).slice(0, 60) })
+    : isSuggest
     ? SUGGEST_PROMPT({ langName })
     : isAsk
-      ? ASK_PROMPT({ goal, question, langName })
-      : GUIDE_PROMPT({ goal, history, langName });
+      ? ASK_PROMPT({ goal, question, langName, grid: g })
+      : GUIDE_PROMPT({ goal, history, langName, grid: g });
 
   try {
     const text =
@@ -272,7 +310,7 @@ export default async function handler(req, res) {
     } catch {
       throw Object.assign(new Error('AI 답을 읽지 못했어요. 다시 해주세요'), { detail: text.slice(0, 300) });
     }
-    res.status(200).json(isSuggest ? normalizeSuggest(parsed) : isAsk ? normalizeAsk(parsed) : normalizeGuide(parsed));
+    res.status(200).json(isLocate ? { found: Boolean(parsed.found) && Boolean(toBox(parsed.box_2d)), box_2d: toBox(parsed.box_2d) } : isSuggest ? normalizeSuggest(parsed) : isAsk ? normalizeAsk(parsed) : normalizeGuide(parsed));
   } catch (err) {
     // 터미널(또는 Vercel 로그)에서 원인 확인용
     console.error('[콕콕 AI 오류]', err?.status || '', err?.message, String(err?.detail || '').slice(0, 300));

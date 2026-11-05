@@ -1,4 +1,6 @@
 // 서버(/api/analyze) 호출
+import { addGrid, boxFromRegion, cropImage, regionAround } from './grid.js';
+
 export const isMockMode =
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mock');
 
@@ -18,14 +20,45 @@ async function post(body) {
   return data;
 }
 
+// 위치 찾기 2단계
+// 1단계: 격자를 그린 사진을 보내 "몇 번 칸에 있는지"(cell)를 받음
+// 2단계: 그 칸 주변을 확대해 잘라서 보내고, 버튼의 정확한 위치를 다시 받음
+// 2단계에서 못 찾으면 틀린 곳을 짚는 것보다 낫도록 표시를 하지 않음
+async function refineBox(result, image, grid) {
+  if (result.mock || result.isSensitive || !result.target) return result;
+  const region = regionAround({ cell: result.cell, box: result.box_2d }, grid);
+  if (!region) return { ...result, box_2d: null };
+  try {
+    const crop = await cropImage(image, region);
+    const loc = await post({ image: crop, locate: result.target });
+    return { ...result, box_2d: loc.found && loc.box_2d ? boxFromRegion(loc.box_2d, region) : null };
+  } catch {
+    return result; // 2단계가 실패하면 1단계 결과라도 사용
+  }
+}
+
+async function withGrid(image) {
+  try {
+    return await addGrid(image);
+  } catch {
+    return null;
+  }
+}
+
 // 지금 화면을 보내고 다음 행동 받기
-export function analyzeScreen({ image, goal, history, lang }) {
-  return post({ image, goal, history, lang });
+export async function analyzeScreen({ image, goal, history, lang }) {
+  if (isMockMode) return post({ image, goal, history, lang });
+  const g = await withGrid(image);
+  const r = await post({ image: g?.base64 || image, grid: g && { cols: g.cols, rows: g.rows }, goal, history, lang });
+  return g ? refineBox(r, image, g) : r;
 }
 
 // 지금 화면을 보며 사용자의 질문에 답 받기
-export function askScreen({ image, goal, question, lang }) {
-  return post({ image, goal, question, lang });
+export async function askScreen({ image, goal, question, lang }) {
+  if (isMockMode) return post({ image, goal, question, lang });
+  const g = await withGrid(image);
+  const r = await post({ image: g?.base64 || image, grid: g && { cols: g.cols, rows: g.rows }, goal, question, lang });
+  return g ? refineBox(r, image, g) : r;
 }
 
 // 하고 싶은 일을 아직 안 정했을 때: 화면을 보고 할 만한 일 추천 받기

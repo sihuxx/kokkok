@@ -35,7 +35,7 @@ export function useCamera(videoRef) {
 }
 
 // 지금 카메라 화면을 JPEG(base64)로 찍기. 전송량을 줄이려고 긴 변을 maxSide 로 줄임
-export function captureFrame(video, maxSide = 1024, quality = 0.7) {
+export function captureFrame(video, maxSide = 1280, quality = 0.8) {
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh) return null;
