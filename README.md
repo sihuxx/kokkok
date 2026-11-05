@@ -7,7 +7,7 @@
 ## 주요 기능
 
 - **음성으로 목적 말하기**: 브라우저 내장 음성 인식(Web Speech API, 한국어)
-- **AI 화면 이해**: 카메라 화면을 Gemini 비전 모델로 분석해 지금 단계와 누를 버튼 판단
+- **AI 화면 이해**: 카메라 화면을 비전 AI(OpenAI 또는 Gemini)로 분석해 지금 단계와 누를 버튼 판단
 - **누를 곳 표시**: AI가 준 좌표를 카메라 화면 위 노란 링으로 표시
 - **자막 + 음성 안내**: 버튼 이름을 노란색으로 강조한 큰 자막, 같은 문장을 음성으로 읽기
 - **화면 변화 자동 감지**: 버튼을 눌러 화면이 바뀌면 다음 단계 자동 분석
@@ -25,7 +25,7 @@
 | 프론트 | React 18 + Vite, PWA 매니페스트 |
 | 폰트 | Pretendard |
 | 서버 | Vercel 서버리스 함수 (`api/analyze.js`), API 키 보호용 |
-| AI | Gemini API (이미지 + 텍스트 → JSON) |
+| AI | OpenAI API 또는 Gemini API (이미지 + 텍스트 → JSON, OpenAI 키가 있으면 OpenAI 우선) |
 | 브라우저 기능 | `getUserMedia`(카메라), Web Speech API(음성 인식·합성), Canvas(화면 변화 감지) |
 
 ## 폴더 구조
@@ -53,7 +53,7 @@ public/
 
 ```bash
 npm install
-cp .env.example .env   # GEMINI_API_KEY 입력 (비워두면 체험 모드)
+cp .env.example .env   # OPENAI_API_KEY 또는 GEMINI_API_KEY 입력 (비워두면 체험 모드)
 npm run dev
 ```
 
@@ -63,7 +63,7 @@ npm run dev
 ## 배포 (Vercel)
 
 1. GitHub 레포를 Vercel에 연결 (Framework: Vite 자동 인식)
-2. Project Settings → Environment Variables에 `GEMINI_API_KEY`, `GEMINI_MODEL` 추가
+2. Project Settings → Environment Variables에 `OPENAI_API_KEY`, `OPENAI_MODEL` (또는 Gemini 키) 추가
 3. 배포 후 나온 HTTPS 주소를 폰 크롬으로 열고, 메뉴의 "홈 화면에 추가"로 앱처럼 설치
 
 ## AI 응답 형식

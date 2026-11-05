@@ -50,6 +50,54 @@ function normalize(result) {
   };
 }
 
+// OpenAI: 이미지 + 프롬프트 → JSON 텍스트
+async function askOpenAI({ apiKey, prompt, image }) {
+  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
+  const aiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model,
+      temperature: 0.2,
+      response_format: { type: 'json_object' },
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}`, detail: 'high' } },
+          ],
+        },
+      ],
+    }),
+  });
+  if (!aiRes.ok) throw Object.assign(new Error('AI 응답을 받지 못했어요'), { detail: await aiRes.text() });
+  const data = await aiRes.json();
+  return data?.choices?.[0]?.message?.content || '{}';
+}
+
+// Gemini: 이미지 + 프롬프트 → JSON 텍스트
+async function askGemini({ apiKey, prompt, image }) {
+  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  const aiRes = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: prompt }, { inline_data: { mime_type: 'image/jpeg', data: image } }],
+        },
+      ],
+      generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+    }),
+  });
+  if (!aiRes.ok) throw Object.assign(new Error('AI 응답을 받지 못했어요'), { detail: await aiRes.text() });
+  const data = await aiRes.json();
+  return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '{}';
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'POST만 지원해요' });
@@ -57,11 +105,12 @@ export default async function handler(req, res) {
   }
 
   const { image, goal = '', history = [], mock = false } = req.body || {};
-  const apiKey = process.env.GEMINI_API_KEY;
+  const openaiKey = process.env.OPENAI_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
 
-  // 키가 없거나 체험 모드면 가짜 응답
-  if (mock || !apiKey) {
-    res.status(200).json(mockAnalyze(history));
+  // 키가 하나도 없거나 체험 모드면 가짜 응답
+  if (mock || (!openaiKey && !geminiKey)) {
+    res.status(200).json({ ...mockAnalyze(history, goal), mockReason: mock ? 'request' : 'no-key' });
     return;
   }
 
@@ -70,38 +119,17 @@ export default async function handler(req, res) {
     return;
   }
 
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
-
+  const prompt = PROMPT({ goal, history });
   try {
-    const aiRes = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-      body: JSON.stringify({
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              { text: PROMPT({ goal, history }) },
-              { inline_data: { mime_type: 'image/jpeg', data: image } },
-            ],
-          },
-        ],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-      }),
-    });
-
-    if (!aiRes.ok) {
-      const detail = await aiRes.text();
-      res.status(502).json({ error: 'AI 응답을 받지 못했어요', detail: detail.slice(0, 500) });
-      return;
-    }
-
-    const data = await aiRes.json();
-    const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '{}';
-    const parsed = JSON.parse(text);
-    res.status(200).json(normalize(parsed));
+    // OpenAI 키가 있으면 OpenAI 우선, 없으면 Gemini
+    const text = openaiKey
+      ? await askOpenAI({ apiKey: openaiKey, prompt, image })
+      : await askGemini({ apiKey: geminiKey, prompt, image });
+    res.status(200).json(normalize(JSON.parse(text)));
   } catch (err) {
-    res.status(500).json({ error: '분석 중 문제가 생겼어요', detail: String(err?.message || err) });
+    res.status(502).json({
+      error: err?.message || '분석 중 문제가 생겼어요',
+      detail: String(err?.detail || err).slice(0, 500),
+    });
   }
 }

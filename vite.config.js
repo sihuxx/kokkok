@@ -32,7 +32,7 @@ function localApi() {
 export default defineConfig(({ mode }) => {
   // .env 의 GEMINI_API_KEY 를 로컬 API에서 읽을 수 있게 process.env 로 넘김
   const env = loadEnv(mode, process.cwd(), '');
-  for (const key of ['GEMINI_API_KEY', 'GEMINI_MODEL']) {
+  for (const key of ['OPENAI_API_KEY', 'OPENAI_MODEL', 'GEMINI_API_KEY', 'GEMINI_MODEL']) {
     if (env[key] && !process.env[key]) process.env[key] = env[key];
   }
   return {

@@ -140,6 +140,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
   font-size: 26px; line-height: 1.4; font-weight: 800; min-height: 72px;
 }
 .caption-sub { margin: 0; font-size: 16px; color: var(--ink-sub); }
+.caption-warn { color: var(--confirm); font-weight: 700; }
 .hl { background: var(--marker); color: var(--ink); border-radius: 6px; padding: 0 6px; }
 .caption-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
 

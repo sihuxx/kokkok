@@ -142,6 +142,9 @@ export default function GuideScreen({ goal, onDone, onHome }) {
           {caption}
         </button>
         {result?.isSensitive && <p className="caption-sub">이 화면은 저장하지 않아요</p>}
+        {result?.mockReason === 'no-key' && (
+          <p className="caption-sub caption-warn">AI 키를 찾지 못해 체험 응답이 나왔어요 (.env 확인 후 서버 재시작)</p>
+        )}
         <p className="caption-sub">내 말: "{goal}"</p>
         <div className="caption-actions">
           <button type="button" className="btn btn-outline btn-sm" onClick={() => analyze({ advance: true })} disabled={busy}>
