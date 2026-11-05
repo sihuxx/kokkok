@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react';
 import { speechSupported, useSpeechRecognition } from '../lib/speech.js';
-import { MicIcon } from '../components/Icons.jsx';
+import { langInfo, useSettings } from '../lib/settings.jsx';
+import { GearIcon, MicIcon } from '../components/Icons.jsx';
 
 const QUICK = [
-  { label: '커피', goal: '카페에서 따뜻한 커피 한 잔 주문하기' },
-  { label: '병원', goal: '병원 키오스크에서 진료비 수납하기' },
+  { label: '커피 주문', goal: '카페에서 따뜻한 커피 한 잔 주문하기' },
+  { label: '병원 수납', goal: '병원 키오스크에서 진료비 수납하기' },
   { label: '기차표', goal: '기차표 예매하기' },
+  { label: '은행 송금', goal: '은행 앱으로 송금하기' },
 ];
 
-export default function StartScreen({ onSubmit }) {
-  const { start, stop, listening, transcript, error } = useSpeechRecognition();
+export default function StartScreen({ onSubmit, onSettings }) {
+  const { settings } = useSettings();
+  const { start, stop, listening, transcript, error } = useSpeechRecognition({
+    lang: langInfo(settings.lang).speech,
+  });
   const [typed, setTyped] = useState('');
 
   // 말이 끝나면 다음 화면으로
@@ -19,6 +24,11 @@ export default function StartScreen({ onSubmit }) {
 
   return (
     <main className="screen start">
+      <button type="button" className="settings-btn" onClick={onSettings}>
+        <GearIcon size={22} />
+        보기 설정
+      </button>
+
       <h1 className="title-xl">
         무엇을
         <br />

@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
-import { speak } from '../lib/speech.js';
+import { speakUi } from '../lib/speech.js';
 import { CheckIcon } from '../components/Icons.jsx';
 
 export default function DoneScreen({ onHome }) {
   useEffect(() => {
-    speak('잘하셨어요! 다 끝났어요');
+    speakUi('잘하셨어요! 다 끝났어요');
   }, []);
 
   return (
