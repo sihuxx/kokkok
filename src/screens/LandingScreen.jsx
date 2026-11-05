@@ -173,14 +173,14 @@ export default function LandingScreen({ onStart }) {
         )}
       </div>
 
-      <section className="onboard-body" key={step} aria-live="polite">
-        <span className="onboard-count">
-          {step + 1} / {STEPS.length}
-        </span>
+      <section className="onboard-text" key={`t${step}`} aria-live="polite">
         <h1 className="onboard-title">{title}</h1>
         <p className="onboard-desc">{desc}</p>
-        <Art />
       </section>
+
+      <div className="onboard-art" key={`a${step}`}>
+        <Art />
+      </div>
 
       <div className="onboard-foot">
         <div className="dots" role="tablist" aria-label="소개 단계">
