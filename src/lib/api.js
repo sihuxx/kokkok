@@ -9,7 +9,12 @@ async function post(body) {
     body: JSON.stringify({ ...body, mock: isMockMode }),
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || '분석에 실패했어요');
+  if (!res.ok) {
+    const err = new Error(data.error || `서버에 연결하지 못했어요 (${res.status})`);
+    err.code = data.code;
+    err.detail = data.detail;
+    throw err;
+  }
   return data;
 }
 
@@ -21,4 +26,9 @@ export function analyzeScreen({ image, goal, history, lang }) {
 // 지금 화면을 보며 사용자의 질문에 답 받기
 export function askScreen({ image, goal, question, lang }) {
   return post({ image, goal, question, lang });
+}
+
+// 하고 싶은 일을 아직 안 정했을 때: 화면을 보고 할 만한 일 추천 받기
+export function suggestScreen({ image, lang }) {
+  return post({ image, suggest: true, lang });
 }

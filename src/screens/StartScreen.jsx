@@ -10,14 +10,8 @@ const QUICK = [
   { label: '은행 송금', goal: '은행 앱으로 송금하기' },
 ];
 
-const MODE_LABEL = {
-  camera: '카메라로 비추기',
-  photo: '사진으로 물어보기',
-  voice: '말로 시작하기',
-};
-
-// 하고 싶은 일 정하기: 말하기 · 자주 하는 일 · 글자 입력
-export default function StartScreen({ mode = 'voice', onSubmit, onBack }) {
+// 말로 시작하기: 하고 싶은 일 먼저 정하기 (말하기 · 자주 하는 일 · 글자 입력)
+export default function StartScreen({ onSubmit, onBack }) {
   const { settings } = useSettings();
   const { start, stop, listening, transcript, error } = useSpeechRecognition({
     lang: langInfo(settings.lang).speech,
@@ -35,7 +29,7 @@ export default function StartScreen({ mode = 'voice', onSubmit, onBack }) {
       <button type="button" className="back-btn" onClick={onBack}>
         ← 홈
       </button>
-      <span className="mode-chip">{MODE_LABEL[mode]}</span>
+      <span className="mode-chip">말로 시작하기</span>
 
       <h1 className="title-xl">
         무엇을

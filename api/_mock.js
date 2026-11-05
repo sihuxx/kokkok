@@ -115,3 +115,11 @@ export function mockAsk(question = '') {
     box_2d: null,
   };
 }
+
+export function mockSuggest() {
+  return {
+    place: '카페 키오스크',
+    greeting: '카페 주문 화면이에요. 무엇을 하실 건가요?',
+    suggestions: ['커피 주문하기', '음료 주문하기', '쿠폰 사용하기'],
+  };
+}

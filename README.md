@@ -30,7 +30,7 @@
 | 프론트 | React 18 + Vite, PWA 매니페스트 |
 | 폰트 | Pretendard |
 | 서버 | Vercel 서버리스 함수 (`api/analyze.js`), API 키 보호용 |
-| AI | OpenAI API 또는 Gemini API (이미지 + 텍스트 → JSON, OpenAI 키가 있으면 OpenAI 우선) |
+| AI | OpenAI · OpenRouter · Gemini 중 선택 (`.env`의 `AI_PROVIDER`, 없으면 키가 있는 순서대로) |
 | 브라우저 기능 | `getUserMedia`(카메라), Web Speech API(음성 인식·합성), Canvas(화면 변화 감지) |
 
 ## 폴더 구조

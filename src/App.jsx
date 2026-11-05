@@ -16,12 +16,13 @@ const isInstalledApp =
   typeof window !== 'undefined' && window.matchMedia?.('(display-mode: standalone)').matches;
 
 // 화면 흐름
-// 소개(랜딩) → 홈(방법 고르기) → 하고 싶은 일 → 카메라 안내 / 사진 안내 → 완료
-// 말로 시작하기는 하고 싶은 일을 먼저 말한 뒤 카메라·사진 중에 고르기
+// 소개(4단계) → 홈(방법 고르기)
+//   카메라로 비추기 → 바로 카메라 → AI가 화면 보고 할 일 추천 → 안내 → 완료
+//   사진으로 물어보기 → 바로 사진 올리기 → AI가 할 일 추천 → 안내 → 완료
+//   말로 시작하기 → 하고 싶은 일 말하기 → 확인(카메라·사진 고르기) → 안내 → 완료
 export default function App() {
   const { settings } = useSettings();
   const [screen, setScreen] = useState(isInstalledApp ? 'home' : 'landing');
-  const [mode, setMode] = useState('voice'); // camera | photo | voice
   const [goal, setGoal] = useState('');
 
   const goHome = () => {
@@ -32,9 +33,7 @@ export default function App() {
 
   const afterGoal = (text) => {
     setGoal(text);
-    if (mode === 'camera') setScreen('guide');
-    else if (mode === 'photo') setScreen('photo');
-    else setScreen('confirm');
+    setScreen('confirm');
   };
 
   return (
@@ -44,21 +43,23 @@ export default function App() {
       {screen === 'home' && (
         <HomeScreen
           onSettings={() => setScreen('settings')}
-          onAbout={() => setScreen('landing')}
           onSelect={(m) => {
-            setMode(m);
-            setScreen('start');
+            setGoal('');
+            if (m === 'camera') setScreen('guide');
+            else if (m === 'photo') setScreen('photo');
+            else setScreen('start');
           }}
         />
       )}
-      {screen === 'settings' && <SettingsScreen onBack={() => setScreen('home')} />}
-      {screen === 'start' && <StartScreen mode={mode} onSubmit={afterGoal} onBack={goHome} />}
+      {screen === 'settings' && <SettingsScreen onBack={() => setScreen('home')} onAbout={() => setScreen('landing')} />}
+      {screen === 'start' && <StartScreen onSubmit={afterGoal} onBack={goHome} />}
       {screen === 'confirm' && (
         <ConfirmScreen
           goal={goal}
           onCamera={() => setScreen('guide')}
           onPhoto={() => setScreen('photo')}
           onRetry={() => setScreen('start')}
+          onHome={goHome}
         />
       )}
       {screen === 'guide' && <GuideScreen goal={goal} onDone={() => setScreen('done')} onHome={goHome} />}

@@ -4,7 +4,7 @@ import { langInfo, useSettings } from '../lib/settings.jsx';
 import { MicIcon } from './Icons.jsx';
 
 // 안내 중에 "카드 어디 넣어?"처럼 말로 물어보는 버튼
-export default function AskButton({ onAsk, disabled }) {
+export default function AskButton({ onAsk, disabled, label = '말로 물어보기', typeLabel = '글자로 물어보기', placeholder = '예: 카드 어디 넣어요?' }) {
   const { settings } = useSettings();
   const { start, stop, listening, transcript, setTranscript } = useSpeechRecognition({
     lang: langInfo(settings.lang).speech,
@@ -26,7 +26,7 @@ export default function AskButton({ onAsk, disabled }) {
       return (
         <button type="button" className="btn btn-ask" onClick={() => setTyping(true)} disabled={disabled}>
           <MicIcon size={26} />
-          글자로 물어보기
+          {typeLabel}
         </button>
       );
     }
@@ -49,7 +49,7 @@ export default function AskButton({ onAsk, disabled }) {
           className="text-input"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="예: 카드 어디 넣어요?"
+          placeholder={placeholder}
           autoFocus
         />
         <button type="submit" className="btn btn-primary btn-sm" disabled={disabled}>
@@ -67,7 +67,7 @@ export default function AskButton({ onAsk, disabled }) {
       disabled={disabled && !listening}
     >
       <MicIcon size={26} />
-      {listening ? transcript || '듣고 있어요…' : '말로 물어보기'}
+      {listening ? transcript || '듣고 있어요…' : label}
     </button>
   );
 }

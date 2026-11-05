@@ -9,30 +9,34 @@ function CameraIcon({ size = 40 }) {
   );
 }
 
+// 세 방법의 차이가 바로 보이게: 카메라·사진은 바로 시작, 말하기는 말부터
 const MODES = [
   {
     id: 'camera',
     title: '카메라로 비추기',
-    desc: '키오스크 화면을 비추면 누를 곳을 짚어드려요',
+    desc: '바로 카메라가 켜져요. 키오스크를 비추면 할 일을 골라드려요',
+    tag: '키오스크 앞에서',
     Icon: CameraIcon,
     primary: true,
   },
   {
     id: 'photo',
     title: '사진으로 물어보기',
-    desc: '앱 화면을 캡처하거나 찍은 사진을 올려주세요',
+    desc: '찍어둔 사진이나 앱 화면 캡처를 올려주세요',
+    tag: '폰 앱 · 찍어둔 사진',
     Icon: PhotoIcon,
   },
   {
     id: 'voice',
     title: '말로 시작하기',
-    desc: '하고 싶은 일을 먼저 말씀해주세요',
+    desc: '하고 싶은 일을 먼저 말하고, 그다음 화면을 보여주세요',
+    tag: '할 일이 정해졌을 때',
     Icon: MicIcon,
   },
 ];
 
 // 홈: 도움받을 방법 고르기
-export default function HomeScreen({ onSelect, onSettings, onAbout }) {
+export default function HomeScreen({ onSelect, onSettings }) {
   return (
     <main className="screen home">
       <div className="home-top">
@@ -40,9 +44,9 @@ export default function HomeScreen({ onSelect, onSettings, onAbout }) {
           <span className="brand-mark" aria-hidden="true" />
           콕콕
         </span>
-        <button type="button" className="settings-btn settings-btn--inline" onClick={onSettings}>
-          <GearIcon size={22} />
-          보기 설정
+        <button type="button" className="pill-btn" onClick={onSettings}>
+          <GearIcon size={20} />
+          설정
         </button>
       </div>
 
@@ -53,7 +57,7 @@ export default function HomeScreen({ onSelect, onSettings, onAbout }) {
       </h1>
 
       <div className="mode-list">
-        {MODES.map(({ id, title, desc, Icon, primary }) => (
+        {MODES.map(({ id, title, desc, tag, Icon, primary }) => (
           <button
             key={id}
             type="button"
@@ -64,16 +68,13 @@ export default function HomeScreen({ onSelect, onSettings, onAbout }) {
               <Icon size={40} />
             </span>
             <span className="mode-text">
+              <span className="mode-tag">{tag}</span>
               <b>{title}</b>
               <span>{desc}</span>
             </span>
           </button>
         ))}
       </div>
-
-      <button type="button" className="btn btn-ghost btn-sm home-about" onClick={onAbout}>
-        콕콕 소개 보기
-      </button>
     </main>
   );
 }

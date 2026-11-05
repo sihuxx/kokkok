@@ -33,12 +33,17 @@ function Segment({ id, label, options, value, onChange }) {
 }
 
 // 보기 설정: 글씨 크기, 말 속도, 음성 안내, 안내 언어
-export default function SettingsScreen({ onBack }) {
+export default function SettingsScreen({ onBack, onAbout }) {
   const { settings, update } = useSettings();
 
   return (
     <main className="screen settings">
-      <h1 className="title-lg">보기 설정</h1>
+      <div className="settings-head">
+        <button type="button" className="back-btn back-btn--inline" onClick={onBack}>
+          ← 홈
+        </button>
+        <h1 className="title-lg">설정</h1>
+      </div>
       <Segment id="seg-font" label="글씨 크기" options={FONT_SCALES} value={settings.fontScale} onChange={(v) => update({ fontScale: v })} />
       <Segment id="seg-rate" label="말 속도" options={RATES} value={settings.rate} onChange={(v) => update({ rate: v })} />
       <Segment
@@ -66,6 +71,9 @@ export default function SettingsScreen({ onBack }) {
         </button>
         <button type="button" className="btn btn-primary" onClick={onBack}>
           저장하고 돌아가기
+        </button>
+        <button type="button" className="link-btn" onClick={onAbout}>
+          콕콕 소개 다시 보기
         </button>
       </div>
     </main>

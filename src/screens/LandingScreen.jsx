@@ -173,14 +173,11 @@ export default function LandingScreen({ onStart }) {
         )}
       </div>
 
+      <div className="onboard-left">
       <section className="onboard-text" key={`t${step}`} aria-live="polite">
         <h1 className="onboard-title">{title}</h1>
         <p className="onboard-desc">{desc}</p>
       </section>
-
-      <div className="onboard-art" key={`a${step}`}>
-        <Art />
-      </div>
 
       <div className="onboard-foot">
         <div className="dots" role="tablist" aria-label="소개 단계">
@@ -207,6 +204,11 @@ export default function LandingScreen({ onStart }) {
           </button>
         </div>
         {last && <p className="source">영상은 저장하지 않으며, 비밀번호·카드번호 화면은 분석하지 않아요</p>}
+      </div>
+      </div>
+
+      <div className="onboard-art" key={`a${step}`}>
+        <Art />
       </div>
     </main>
   );

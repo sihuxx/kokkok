@@ -3,10 +3,12 @@
 //   image: base64 JPEG (data URL 접두어 없이),
 //   goal: 하고 싶은 일, history: [{ step, instruction }],
 //   question?: 말로 물어본 질문 (있으면 "물어보기" 모드),
+//   suggest?: true 면 하고 싶은 일을 아직 안 정한 상태 → 화면을 보고 할 만한 일 추천,
 //   lang?: 'ko' | 'en' | 'zh' | 'ja' | 'vi', mock?: boolean
 // }
-// 응답: 안내 모드는 README의 "AI 응답 형식", 물어보기 모드는 { answer, target, box_2d }
-import { mockAnalyze, mockAsk } from './_mock.js';
+// 응답: 안내 모드는 README의 "AI 응답 형식", 물어보기 모드는 { answer, target, box_2d },
+//       추천 모드는 { place, greeting, suggestions }
+import { mockAnalyze, mockAsk, mockSuggest } from './_mock.js';
 
 const LANG_NAME = { ko: '한국어', en: '영어', zh: '중국어(간체)', ja: '일본어', vi: '베트남어' };
 
@@ -65,6 +67,46 @@ const ASK_PROMPT = ({ goal, question, langName }) => `
 { "answer": "답", "target": "글자 또는 빈 문자열", "box_2d": [ymin, xmin, ymax, xmax] 또는 null }
 `.trim();
 
+const SUGGEST_PROMPT = ({ langName }) => `
+너는 어르신이 키오스크나 앱을 혼자 쓸 수 있게 옆에서 도와주는 다정한 도우미 "콕콕"이야.
+첨부한 사진은 사용자가 비춘 키오스크(또는 앱) 화면이야. 사용자는 아직 하고 싶은 일을 말하지 않았어.
+이 화면이 어떤 곳의 무슨 화면인지 알아보고, 이 화면에서 사용자가 할 법한 일 3가지를 골라.
+
+규칙:
+- place는 한국어로 짧게 (예: "영화관 매점 키오스크", "병원 수납 키오스크", "은행 앱").
+- greeting은 ${langName}로 쓴 존댓말 한 문장 (예: "영화관 매점 화면이에요. 무엇을 하실 건가요?").
+- suggestions는 ${langName}로 쓴 짧은 할 일 3개 (예: "음료 주문하기"). 화면에 보이는 메뉴·버튼을 근거로.
+- 비밀번호, 주민등록번호, 카드번호 같은 개인정보는 읽거나 적지 않기.
+- 키오스크나 앱 화면이 아니거나 잘 안 보이면 place는 빈 문자열, suggestions는 빈 배열,
+  greeting은 "화면이 잘 안 보여요. 키오스크 화면을 가까이 비춰주세요"(${langName}).
+
+반드시 아래 JSON 하나만 출력:
+{ "place": "...", "greeting": "...", "suggestions": ["...", "...", "..."] }
+`.trim();
+
+function normalizeSuggest(r) {
+  return {
+    place: String(r.place || ''),
+    greeting: String(r.greeting || '무엇을 하실 건가요?'),
+    suggestions: Array.isArray(r.suggestions) ? r.suggestions.map(String).filter(Boolean).slice(0, 4) : [],
+  };
+}
+
+// AI 서버 오류를 사람이 알아듣는 말로 바꾸기
+function explainError(status, detail = '') {
+  if (status === 401) return 'API 키가 올바르지 않아요 (.env의 API 키 확인)';
+  if (status === 402) return '크레딧이 부족하거나 키의 사용 한도를 넘었어요 (무료 모델인지, Credit limit 확인)';
+  if (status === 429) {
+    return /quota|billing|credit/i.test(detail)
+      ? 'AI 크레딧이 부족해요 (OpenAI 사이트 Billing에서 크레딧 확인)'
+      : '무료 사용 한도(분당·하루 요청 수)를 넘었어요. 잠시 후 다시 해주세요';
+  }
+  if (status === 404 || /model_not_found|does not exist|No endpoints found/i.test(detail)) return 'AI 모델 이름을 찾을 수 없어요 (.env의 모델 이름 확인)';
+  if (status === 400) return 'AI가 요청을 읽지 못했어요 (사진 형식·크기 확인)';
+  if (status >= 500) return 'AI 서버에 잠깐 문제가 있어요. 잠시 후 다시 해주세요';
+  return 'AI 응답을 받지 못했어요';
+}
+
 function toBox(value) {
   return Array.isArray(value) && value.length === 4 && value.every((n) => Number.isFinite(Number(n)))
     ? value.map(Number)
@@ -106,12 +148,29 @@ function normalizeAsk(r) {
   };
 }
 
-// OpenAI: 이미지 + 프롬프트 → JSON 텍스트
-async function askOpenAI({ apiKey, prompt, image }) {
-  const model = process.env.OPENAI_MODEL || 'gpt-4o-mini';
-  const aiRes = await fetch('https://api.openai.com/v1/chat/completions', {
+// OpenAI 방식(OpenAI · OpenRouter 공용): 이미지 + 프롬프트 → JSON 텍스트
+const PROVIDERS = {
+  openai: {
+    url: 'https://api.openai.com/v1/chat/completions',
+    key: () => process.env.OPENAI_API_KEY,
+    model: () => process.env.OPENAI_MODEL || 'gpt-4o-mini',
+    headers: {},
+  },
+  openrouter: {
+    url: 'https://openrouter.ai/api/v1/chat/completions',
+    key: () => process.env.OPENROUTER_API_KEY,
+    // openrouter/free: 이미지 입력을 지원하는 무료 모델을 자동으로 골라줌
+    model: () => process.env.OPENROUTER_MODEL || 'openrouter/free',
+    headers: { 'X-Title': 'kokkok' },
+  },
+};
+
+async function askOpenAICompatible({ provider, prompt, image }) {
+  const p = PROVIDERS[provider];
+  const model = p.model();
+  const aiRes = await fetch(p.url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key()}`, ...p.headers },
     body: JSON.stringify({
       model,
       temperature: 0.2,
@@ -127,8 +186,16 @@ async function askOpenAI({ apiKey, prompt, image }) {
       ],
     }),
   });
-  if (!aiRes.ok) throw Object.assign(new Error('AI 응답을 받지 못했어요'), { detail: await aiRes.text() });
+  if (!aiRes.ok) {
+    const detail = await aiRes.text();
+    throw Object.assign(new Error(explainError(aiRes.status, detail)), { status: aiRes.status, detail });
+  }
   const data = await aiRes.json();
+  // OpenRouter 는 200 응답 안에 오류를 담아 보내기도 함
+  if (data?.error) {
+    const code = Number(data.error.code) || 502;
+    throw Object.assign(new Error(explainError(code, JSON.stringify(data.error))), { status: code, detail: JSON.stringify(data.error) });
+  }
   return data?.choices?.[0]?.message?.content || '{}';
 }
 
@@ -144,9 +211,24 @@ async function askGemini({ apiKey, prompt, image }) {
       generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
     }),
   });
-  if (!aiRes.ok) throw Object.assign(new Error('AI 응답을 받지 못했어요'), { detail: await aiRes.text() });
+  if (!aiRes.ok) {
+    const detail = await aiRes.text();
+    throw Object.assign(new Error(explainError(aiRes.status, detail)), { status: aiRes.status, detail });
+  }
   const data = await aiRes.json();
   return data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '{}';
+}
+
+// 쓸 AI 고르기: .env 의 AI_PROVIDER 가 있으면 그것, 없으면 키가 있는 순서대로
+function pickProvider() {
+  const has = {
+    openai: Boolean(process.env.OPENAI_API_KEY),
+    openrouter: Boolean(process.env.OPENROUTER_API_KEY),
+    gemini: Boolean(process.env.GEMINI_API_KEY),
+  };
+  const wanted = (process.env.AI_PROVIDER || '').toLowerCase();
+  if (wanted && has[wanted]) return wanted;
+  return ['openai', 'openrouter', 'gemini'].find((k) => has[k]) || null;
 }
 
 export default async function handler(req, res) {
@@ -155,14 +237,14 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { image, goal = '', history = [], question = '', lang = 'ko', mock = false } = req.body || {};
-  const openaiKey = process.env.OPENAI_API_KEY;
-  const geminiKey = process.env.GEMINI_API_KEY;
+  const { image, goal = '', history = [], question = '', suggest = false, lang = 'ko', mock = false } = req.body || {};
+  const provider = pickProvider();
   const isAsk = Boolean(question);
+  const isSuggest = Boolean(suggest) && !isAsk;
 
   // 키가 하나도 없거나 체험 모드면 가짜 응답
-  if (mock || (!openaiKey && !geminiKey)) {
-    const base = isAsk ? mockAsk(question) : mockAnalyze(history, goal);
+  if (mock || !provider) {
+    const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question) : mockAnalyze(history, goal);
     res.status(200).json({ ...base, mock: true, mockReason: mock ? 'request' : 'no-key' });
     return;
   }
@@ -173,18 +255,30 @@ export default async function handler(req, res) {
   }
 
   const langName = LANG_NAME[lang] || LANG_NAME.ko;
-  const prompt = isAsk ? ASK_PROMPT({ goal, question, langName }) : GUIDE_PROMPT({ goal, history, langName });
+  const prompt = isSuggest
+    ? SUGGEST_PROMPT({ langName })
+    : isAsk
+      ? ASK_PROMPT({ goal, question, langName })
+      : GUIDE_PROMPT({ goal, history, langName });
 
   try {
-    // OpenAI 키가 있으면 OpenAI 우선, 없으면 Gemini
-    const text = openaiKey
-      ? await askOpenAI({ apiKey: openaiKey, prompt, image })
-      : await askGemini({ apiKey: geminiKey, prompt, image });
-    const parsed = JSON.parse(text);
-    res.status(200).json(isAsk ? normalizeAsk(parsed) : normalizeGuide(parsed));
+    const text =
+      provider === 'gemini'
+        ? await askGemini({ apiKey: process.env.GEMINI_API_KEY, prompt, image })
+        : await askOpenAICompatible({ provider, prompt, image });
+    let parsed;
+    try {
+      parsed = JSON.parse(text.replace(/^```(json)?|```$/g, '').trim());
+    } catch {
+      throw Object.assign(new Error('AI 답을 읽지 못했어요. 다시 해주세요'), { detail: text.slice(0, 300) });
+    }
+    res.status(200).json(isSuggest ? normalizeSuggest(parsed) : isAsk ? normalizeAsk(parsed) : normalizeGuide(parsed));
   } catch (err) {
+    // 터미널(또는 Vercel 로그)에서 원인 확인용
+    console.error('[콕콕 AI 오류]', err?.status || '', err?.message, String(err?.detail || '').slice(0, 300));
     res.status(502).json({
       error: err?.message || '분석 중 문제가 생겼어요',
+      code: err?.status || null,
       detail: String(err?.detail || err).slice(0, 500),
     });
   }
