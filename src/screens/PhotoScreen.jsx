@@ -17,6 +17,7 @@ export default function PhotoScreen({ goal, onDone, onHome }) {
   const fileRef = useRef(null);
   const modeRef = useRef('same'); // 'next': 다음 화면 사진 | 'same': 같은 단계 다시
   const historyRef = useRef([]);
+  const doneRef = useRef(false); // 완료 화면 이동은 한 번만
   const [photo, setPhoto] = useState(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -35,7 +36,10 @@ export default function PhotoScreen({ goal, onDone, onHome }) {
         const next = await analyzeScreen({ image: p.base64, goal, history: historyRef.current, lang: settings.lang });
         setResult(next);
         speak(lineFor(next, settings.lang));
-        if (next.done) setTimeout(onDone, 1800);
+        if (next.done && !doneRef.current) {
+          doneRef.current = true;
+          setTimeout(onDone, 1800);
+        }
       } catch {
         setError(RETRY);
         speakUi(RETRY);

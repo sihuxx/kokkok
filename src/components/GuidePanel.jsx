@@ -12,7 +12,13 @@ export default function GuidePanel({ caption, result, answer, goal, busy, onRepl
           </button>
         </div>
       ) : (
-        <button type="button" className="caption-text" onClick={() => onReplay()} aria-label="안내 다시 듣기">
+        <button
+          key={result?.instruction || (typeof caption === 'string' ? caption : 'caption')}
+          type="button"
+          className="caption-text"
+          onClick={() => onReplay()}
+          aria-label="안내 다시 듣기"
+        >
           {caption}
         </button>
       )}
@@ -21,8 +27,13 @@ export default function GuidePanel({ caption, result, answer, goal, busy, onRepl
         <p className="caption-sub caption-warn">AI 키를 찾지 못해 체험 응답이 나왔어요 (.env 확인 후 서버 재시작)</p>
       )}
       <p className="caption-sub">내 말: "{goal}"</p>
-      <AskButton onAsk={onAsk} disabled={busy} />
-      <div className="caption-actions">{actions}</div>
+      {/* 다 끝난 뒤 완료 화면으로 넘어가는 동안에는 버튼 숨기기 */}
+      {!result?.done && (
+        <>
+          <AskButton onAsk={onAsk} disabled={busy} />
+          <div className="caption-actions">{actions}</div>
+        </>
+      )}
     </section>
   );
 }
@@ -40,11 +51,21 @@ export function Highlighted({ text, target }) {
   );
 }
 
+// "4,500원" → "4,500원이에요", "오천 원" → "오천 원이에요", 받침 없는 말 → "예요", 숫자로 끝나면 "입니다"
+function withCopula(word) {
+  const code = word.charCodeAt(word.length - 1);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    return (code - 0xac00) % 28 ? `${word}이에요` : `${word}예요`;
+  }
+  return `${word}입니다`;
+}
+
 // 안내를 읽을 때 결제 금액도 같이 읽기 (한국어 설정일 때)
 export function lineFor(result, lang) {
   if (!result) return '';
   if (result.payment?.amount && lang === 'ko') {
-    return `${result.instruction}. ${result.payment.kind === '송금' ? '보내는 돈은' : '결제 금액은'} ${result.payment.amount}예요`;
+    const label = result.payment.kind === '송금' ? '보내는 돈은' : '결제 금액은';
+    return `${result.instruction}. ${label} ${withCopula(result.payment.amount.trim())}`;
   }
   return result.instruction;
 }

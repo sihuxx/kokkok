@@ -10,7 +10,7 @@ export function MicIcon({ size = 48 }) {
 export function CheckIcon({ size = 48 }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 12l5 5L19 7" />
+      <path d="M5 12l5 5L19 7" pathLength="1" />
     </svg>
   );
 }

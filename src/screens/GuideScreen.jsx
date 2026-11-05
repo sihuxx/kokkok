@@ -25,11 +25,12 @@ export default function GuideScreen({ goal, onDone, onHome }) {
   const historyRef = useRef([]);
   const resultRef = useRef(null);
   const busyRef = useRef(false);
+  const doneRef = useRef(false); // 완료 화면 이동은 한 번만
 
   // advance: 사용자가 버튼을 눌러 화면이 바뀐 경우 → 지금 단계를 완료 기록에 추가
   const analyze = useCallback(
     async ({ advance = false } = {}) => {
-      if (busyRef.current || !videoRef.current) return;
+      if (busyRef.current || doneRef.current || !videoRef.current) return;
       const image = captureFrame(videoRef.current);
       if (!image) return;
       if (advance && resultRef.current && !resultRef.current.done) {
@@ -48,7 +49,10 @@ export default function GuideScreen({ goal, onDone, onHome }) {
         setAnswer(null);
         setAskBox(null);
         speak(lineFor(next, settings.lang));
-        if (next.done) setTimeout(onDone, 1800);
+        if (next.done && !doneRef.current) {
+          doneRef.current = true;
+          setTimeout(onDone, 1800);
+        }
       } catch {
         setError(RETRY);
         speakUi(RETRY);

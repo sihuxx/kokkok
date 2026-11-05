@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { speechSupported, useSpeechRecognition } from '../lib/speech.js';
 import { langInfo, useSettings } from '../lib/settings.jsx';
-import { GearIcon, MicIcon } from '../components/Icons.jsx';
+import { MicIcon } from '../components/Icons.jsx';
 
 const QUICK = [
   { label: '커피 주문', goal: '카페에서 따뜻한 커피 한 잔 주문하기' },
@@ -10,11 +10,19 @@ const QUICK = [
   { label: '은행 송금', goal: '은행 앱으로 송금하기' },
 ];
 
-export default function StartScreen({ onSubmit, onSettings }) {
+const MODE_LABEL = {
+  camera: '카메라로 비추기',
+  photo: '사진으로 물어보기',
+  voice: '말로 시작하기',
+};
+
+// 하고 싶은 일 정하기: 말하기 · 자주 하는 일 · 글자 입력
+export default function StartScreen({ mode = 'voice', onSubmit, onBack }) {
   const { settings } = useSettings();
   const { start, stop, listening, transcript, error } = useSpeechRecognition({
     lang: langInfo(settings.lang).speech,
   });
+  const [typing, setTyping] = useState(!speechSupported);
   const [typed, setTyped] = useState('');
 
   // 말이 끝나면 다음 화면으로
@@ -24,18 +32,18 @@ export default function StartScreen({ onSubmit, onSettings }) {
 
   return (
     <main className="screen start">
-      <button type="button" className="settings-btn" onClick={onSettings}>
-        <GearIcon size={22} />
-        보기 설정
+      <button type="button" className="back-btn" onClick={onBack}>
+        ← 홈
       </button>
+      <span className="mode-chip">{MODE_LABEL[mode]}</span>
 
       <h1 className="title-xl">
         무엇을
         <br />
-        도와드릴까요?
+        하실 건가요?
       </h1>
 
-      {speechSupported ? (
+      {speechSupported && (
         <>
           <button
             type="button"
@@ -49,7 +57,9 @@ export default function StartScreen({ onSubmit, onSettings }) {
           {transcript && <p className="live-caption">"{transcript}"</p>}
           {error && error !== 'no-speech' && <p className="hint">마이크 사용을 허용해주세요</p>}
         </>
-      ) : (
+      )}
+
+      {typing ? (
         <form
           className="type-form"
           onSubmit={(e) => {
@@ -58,7 +68,7 @@ export default function StartScreen({ onSubmit, onSettings }) {
           }}
         >
           <label htmlFor="goal-input" className="hint">
-            이 브라우저는 음성 인식을 지원하지 않아요. 하고 싶은 일을 적어주세요
+            하고 싶은 일을 적어주세요
           </label>
           <input
             id="goal-input"
@@ -71,6 +81,10 @@ export default function StartScreen({ onSubmit, onSettings }) {
             시작하기
           </button>
         </form>
+      ) : (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTyping(true)}>
+          글자로 입력하기
+        </button>
       )}
 
       <section className="quick">
