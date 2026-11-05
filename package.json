@@ -1,0 +1,21 @@
+{
+  "name": "kokkok",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "콕콕 - 카메라로 비추고 말하면 누를 곳을 짚어주는 어르신 키오스크 도우미",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "pretendard": "^1.3.9",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "vite": "^5.4.11"
+  }
+}

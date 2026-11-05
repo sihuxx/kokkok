@@ -1,0 +1,14 @@
+{
+  "name": "콕콕 - 키오스크 도우미",
+  "short_name": "콕콕",
+  "description": "카메라로 비추고 말하면, 누를 곳을 콕콕 짚어주는 키오스크 도우미",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#C8402E",
+  "lang": "ko",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

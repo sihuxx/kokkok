@@ -1,0 +1,149 @@
+/* 콕콕 디자인 토큰 (디자인 기획서 C안 · 다홍 코랄) */
+:root {
+  --main: #c8402e;
+  --main-press: #a1321f;
+  --soft: #fdf0ec;
+  --line: #f2d3ca;
+  --ink: #2a1a17;
+  --ink-sub: #6e544d;
+  --marker: #ffd60a;
+  --confirm: #7c2d12;
+  --done: #15803d;
+  --camera-bg: #2a1a17;
+  --font: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  --radius-btn: 18px;
+  --radius-card: 20px;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 22px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+button { font-family: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outline-offset: 3px; }
+
+.app { position: relative; max-width: 480px; height: 100%; margin: 0 auto; }
+.mock-badge {
+  position: absolute; top: calc(8px + env(safe-area-inset-top)); right: 12px; z-index: 20;
+  background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+}
+
+.screen {
+  min-height: 100%;
+  display: flex; flex-direction: column; align-items: center; gap: 20px;
+  padding: calc(48px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+}
+
+.title-xl { margin: 0; font-size: 30px; line-height: 1.35; font-weight: 800; text-align: center; }
+.title-lg { margin: 0; font-size: 26px; line-height: 1.4; font-weight: 800; }
+.body { margin: 0; font-size: 20px; color: var(--ink-sub); }
+.label { margin: 0; font-size: 17px; font-weight: 600; color: var(--ink-sub); }
+.hint { margin: 0; font-size: 18px; color: var(--ink-sub); text-align: center; }
+.center { text-align: center; }
+.stack { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.bottom { margin-top: auto; }
+
+/* 버튼: 터치 영역 최소 64px */
+.btn {
+  min-height: 64px; width: 100%; border-radius: var(--radius-btn); border: 0;
+  font-size: 22px; font-weight: 700; padding: 0 16px;
+}
+.btn:disabled { opacity: 0.45; }
+.btn-primary { background: var(--main); color: #fff; }
+.btn-primary:active { background: var(--main-press); }
+.btn-outline { background: #fff; color: var(--ink); border: 2px solid var(--ink); }
+.btn-ghost { background: transparent; color: var(--ink-sub); }
+.btn-sm { min-height: 52px; font-size: 18px; }
+
+/* 시작 화면 */
+.mic {
+  margin-top: 16px; width: 168px; height: 168px; border-radius: 50%; border: 0;
+  background: var(--main); color: #fff; display: grid; place-items: center;
+  box-shadow: 0 0 0 0 rgba(200, 64, 46, 0.35);
+}
+.mic--on { animation: pulse 1.4s ease-out infinite; }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(200, 64, 46, 0.45); }
+  100% { box-shadow: 0 0 0 36px rgba(200, 64, 46, 0); }
+}
+.mic-label { margin: 0; font-size: 21px; font-weight: 700; color: var(--main); }
+.live-caption { margin: 0; font-size: 24px; font-weight: 800; text-align: center; }
+.type-form { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+.text-input {
+  min-height: 64px; width: 100%; border-radius: var(--radius-btn); border: 2px solid var(--line);
+  padding: 0 16px; font-size: 21px; font-family: inherit; color: var(--ink);
+}
+.quick { width: 100%; margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.quick-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.quick-item {
+  min-height: 64px; border-radius: 16px; border: 0; background: var(--soft); color: var(--ink);
+  font-size: 20px; font-weight: 700;
+}
+
+/* 확인 화면 */
+.confirm { justify-content: center; }
+
+/* 완료 화면 */
+.done-check {
+  margin-top: 32px; width: 128px; height: 128px; border-radius: 50%;
+  background: #dcfce7; color: var(--done); display: grid; place-items: center;
+}
+
+/* 안내(카메라) 화면 */
+.guide { padding: 0; gap: 0; height: 100%; }
+.camera { position: relative; flex: 1 1 auto; width: 100%; min-height: 0; background: var(--camera-bg); overflow: hidden; }
+.camera-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.step-card {
+  position: absolute; z-index: 3; left: 14px; right: 14px; top: calc(14px + env(safe-area-inset-top));
+  background: #fff; border-radius: 16px; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px;
+  font-size: 17px;
+}
+.step-bar { display: flex; gap: 4px; }
+.step-bar span { flex: 1; height: 8px; border-radius: 999px; background: var(--line); }
+.step-bar .is-done { background: var(--done); }
+.step-bar .is-now { background: var(--main); }
+
+/* 누를 곳 표시: 노란 링 + 진한 외곽선 + 천천히 깜빡임 */
+.marker {
+  position: absolute; z-index: 2; border: 7px solid var(--marker); outline: 3px solid var(--ink);
+  border-radius: 16px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.25);
+  animation: blink 1.2s ease-in-out infinite; transition: all 0.25s ease;
+}
+@keyframes blink { 50% { border-color: #fff3a8; } }
+
+.scan-frame {
+  position: absolute; z-index: 2; inset: 90px 18px 18px; border: 4px dashed #fff; border-radius: 20px;
+  opacity: 0.75; animation: scan 1.2s ease-in-out infinite;
+}
+@keyframes scan { 50% { opacity: 0.3; } }
+
+.direction {
+  position: absolute; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  color: var(--marker); background: rgba(42, 26, 23, 0.75); border-radius: 20px; padding: 16px 22px;
+}
+
+.caption {
+  flex: none; width: 100%; background: #fff; border-top: 1px solid var(--line);
+  padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px;
+}
+.caption--safe { border-top: 4px solid var(--confirm); }
+.caption-text {
+  border: 0; background: none; padding: 0; text-align: left; color: var(--ink);
+  font-size: 26px; line-height: 1.4; font-weight: 800; min-height: 72px;
+}
+.caption-sub { margin: 0; font-size: 16px; color: var(--ink-sub); }
+.hl { background: var(--marker); color: var(--ink); border-radius: 6px; padding: 0 6px; }
+.caption-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mic--on, .marker, .scan-frame { animation: none; }
+  .marker { transition: none; }
+}
