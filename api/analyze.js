@@ -24,8 +24,26 @@ const gridNote = (grid) =>
   grid
     ? `
 - 사진 위에 분홍색 격자와 칸 이름(A1, B2 …, 가로 ${grid.cols}칸 × 세로 ${grid.rows}칸)이 그려져 있어. 격자는 위치 확인용일 뿐 화면의 일부가 아님.
-- cell에는 누를 버튼(또는 메뉴 칸)의 한가운데가 들어 있는 칸 이름을 넣기. 글자를 먼저 읽고, 그 글자가 있는 칸을 신중하게 확인하기.`
+- cell에는 누를 버튼(또는 메뉴 칸)의 한가운데가 들어 있는 칸 이름을 넣기. 글자를 먼저 읽고, 그 글자가 있는 칸을 신중하게 확인하기.
+- 칸 이름(A1, C3 같은 것)과 "칸"이라는 말은 cell에만 쓰고, instruction·answer에는 절대 쓰지 않기. 사용자는 격자를 볼 수 없음.`
     : '';
+
+// 키오스크 주문 단계 매뉴얼: AI가 "지금 몇 단계인지"를 같은 기준으로 판단하게 함
+const FLOW_GUIDE = `
+카페·식당 키오스크는 보통 이 순서로 진행돼. step에는 아래 단계 이름을 그대로 쓰고, 지금 화면이 어느 단계인지 이 순서로 판단해.
+1. 시작: "주문하기", "화면을 터치하세요", 매장/포장 고르기가 먼저 나오는 첫 화면
+2. 메뉴 분류: 원하는 메뉴가 안 보여서 위쪽 탭(커피·음료·디저트 등)을 바꿔야 할 때만
+3. 메뉴 고르기: 메뉴 사진·이름·가격이 줄지어 있는 화면
+4. 옵션 고르기: 온도(HOT/ICE), 크기, 샷 추가 등을 고르는 창. 필요한 것만 고르고 "담기"·"확인"·"주문 담기"
+5. 주문 확인: 고른 메뉴와 금액이 보이고 "결제하기"·"주문하기"를 누르는 단계
+6. 매장·포장: "매장에서 먹어요 / 포장해요"
+7. 결제 방법: 카드·현금·페이 고르기
+8. 결제하기: 카드를 꽂거나 폰을 대는 화면
+9. 완료: 주문 번호, 영수증, "주문이 완료되었습니다"
+- 키오스크마다 순서가 조금 다를 수 있으니 화면에 보이는 것을 우선으로 판단하기.
+- 병원·기차·은행 등 다른 화면이면 그 화면에 맞는 짧은 단계 이름을 쓰기.
+- 이미 끝낸 단계(지금까지 진행한 단계)는 다시 안내하지 말기.
+- totalSteps는 카페·식당이면 보통 5, 이미 지난 단계 수보다 작게 쓰지 않기.`;
 
 const GUIDE_PROMPT = ({ goal, history, answers, langName, grid }) => `
 너는 어르신이 키오스크나 앱을 혼자 쓸 수 있게 옆에서 도와주는 다정한 도우미 "콕콕"이야.
@@ -35,17 +53,35 @@ const GUIDE_PROMPT = ({ goal, history, answers, langName, grid }) => `
 
 첨부한 사진은 사용자가 비춘 키오스크(또는 앱) 화면이야.
 지금 화면이 어떤 단계인지 판단하고, 목적을 이루기 위해 지금 눌러야 할 버튼 딱 하나를 골라.
+${FLOW_GUIDE}
 
 규칙:
-- instruction은 ${langName}로 쓴 쉬운 존댓말 한 문장. 버튼 위치(왼쪽 위, 아래쪽 등)와 버튼 글자를 꼭 넣기.
+- instruction은 ${langName}로 쓴 쉬운 존댓말 한 문장. "화면 위치 + 버튼 글자 + 눌러주세요" 순서로.
+  위치는 사람이 보는 말로: "위쪽 메뉴 줄의", "첫째 줄 왼쪽에서 두 번째", "오른쪽 아래" 등. 예: "첫째 줄 왼쪽에서 두 번째에 있는 (ICE)아메리카노를 눌러주세요"
+  target에 넣은 글자를 instruction에도 똑같이 넣기 (화면에서 강조 표시됨).
 - step(단계 이름)은 항상 한국어로 짧게.${COMMON_RULES}${gridNote(grid)}
-- 버튼이 사진 밖에 잘려 있거나 화면이 잘 안 보이면 target과 box_2d를 null로 하고, direction에 "up" "down" "left" "right" "closer" "farther" 중 하나를 넣고, instruction에 폰을 어떻게 움직이면 되는지 쓰기.
+- 못 찾으면 솔직하게: 버튼 글자를 사진에서 직접 읽어서 확인한 경우에만 target·box_2d를 채우기.
+  읽을 수 없거나 확신이 없으면 절대 위치를 지어내지 말고 notFound에 이유를 넣고, target은 빈 문자열, box_2d는 null.
+  "blurry": 화면이 흐리거나 빛 반사·너무 멀어서 글자를 읽을 수 없음
+  "not_screen": 키오스크나 앱 화면이 아님 (벽, 사람, 바닥 등)
+  "no_button": 화면은 읽히지만 목적에 맞는 버튼이 이 화면에 없음 (다른 화면이거나 메뉴에 없음)
+  "cut_off": 버튼이 사진 밖에 잘린 것 같음. 이때는 direction에 "up" "down" "left" "right" "closer" "farther" 중 하나도 넣기
+  instruction은 무엇을 못 찾았는지 솔직하게 말하고 어떻게 하면 되는지 알려주는 한 문장
+  (예: "죄송해요, 이 화면에서는 콜라 버튼을 찾지 못했어요. 음료 메뉴 화면인지 확인해주세요").
 - 비밀번호·주민등록번호·카드번호 입력 화면이면 isSensitive를 true, box_2d는 null로 하고 직접 입력하시라고 안내하기.
 - 결제 확인 화면(주문 메뉴와 금액이 보임)이나 송금 확인 화면(받는 사람과 보낼 금액이 보임)이면 payment를 채우기:
   kind는 반드시 "결제" 또는 "송금", items는 화면에 보이는 메뉴·항목 목록, amount는 화면에 적힌 금액 그대로,
   recipient는 송금일 때 받는 사람 이름, warning은 송금일 때 보이스피싱 주의 문장(${langName}).
   화면에 보이지 않는 금액이나 이름은 절대 지어내지 말고, 금액이 안 보이면 payment는 null.
 - 목적이 이미 끝난 화면(주문 완료, 영수증 출력, 이체 완료 등)이면 done을 true로.
+- 메뉴 되묻기(가장 중요): 메뉴를 고르는 화면인데 목적과 이미 답한 내용에 구체적인 메뉴 이름이 없으면,
+  절대 메뉴를 마음대로 고르지 말고 choice로 "어떤 메뉴로 하실 건가요?"라고 물어보기.
+  "카페 가고 싶다", "음료 주문", "커피 마시고 싶어", "아무거나" 는 구체적인 메뉴가 아님.
+  options는 지금 화면에 보이는 메뉴 이름을 글자 그대로(예: "(ICE)아메리카노") 최대 6개.
+- 메뉴 이름이 비슷한 게 여러 개면(예: "(ICE)아메리카노"와 "(ICE)헤이즐넛아메리카노") 사용자가 말한 이름과 글자가 가장 정확히 같은 것 하나만 고르기.
+  메뉴 이름에 HOT/ICE가 나뉘어 있는데 사용자가 온도를 말하지 않았으면 온도를 choice로 물어보기.
+- 원하는 메뉴가 지금 화면에 없고 위쪽 메뉴 분류 탭(커피, 음료, 디저트 등)이 보이면, 그 메뉴가 있을 탭을 먼저 짚기 (step은 "메뉴 분류").
+  이미 그 탭이 선택된 상태면 탭을 다시 누르라고 하지 말기. 메뉴를 고르는 단계에서 탭 이름을 target으로 고르지 말기.
 - 되묻기(choice): 이 화면에서 버튼을 고르려면 사용자의 선택이 필요한데 목적과 이미 답한 내용만으로 정할 수 없으면,
   마음대로 고르지 말고 choice를 채우기. 예: 어떤 메뉴인지, 따뜻한 것·차가운 것, 크기, 몇 장인지, 어느 역인지.
   question은 ${langName}로 쓴 짧은 존댓말 질문, options는 화면에 보이는 선택지 글자 그대로 2~6개.
@@ -75,6 +111,7 @@ const GUIDE_PROMPT = ({ goal, history, answers, langName, grid }) => `
   "choice": null 또는 { "question": "되묻는 질문", "options": ["선택지", "..."] },
   "insert": null 또는 "card" 또는 "cash" 또는 "pay",
   "insertHint": "",
+  "notFound": null 또는 "blurry" 또는 "not_screen" 또는 "no_button" 또는 "cut_off",
   "done": false
 }
 `.trim();
@@ -86,26 +123,60 @@ const ASK_PROMPT = ({ goal, question, langName, grid }) => `
 
 규칙:
 - answer는 ${langName}로 쓴 짧고 쉬운 존댓말 1~2문장. 화면에 보이는 것을 근거로 답하기.
+- 화면에서 확인할 수 없는 건 지어내지 말고 "화면에서 찾지 못했어요"라고 솔직하게 말하기. 이때 box_2d는 null.
 - 답과 관련해 누르거나 봐야 할 곳이 화면에 보이면 target과 box_2d를 채우고, 없으면 null.
 - 카드 투입구처럼 화면 밖 기계 부분을 물으면 키오스크에서 보통 어디에 있는지 쉽게 설명하기.
-- 메뉴를 고르는 질문이면 "메뉴 이름"이 적힌 칸을 직접 짚고, 화면에서 어디쯤인지(왼쪽 위, 두 번째 줄 등) 말해주기.${COMMON_RULES}${gridNote(grid)}
+- 메뉴를 묻는 질문이면 그 메뉴 이름이 적힌 칸을 짚고, 화면에서 어디쯤인지 사람이 보는 말로 말해주기 (예: "둘째 줄 오른쪽 끝에 있어요").
+- 비슷한 이름의 메뉴가 여러 개면 질문한 이름과 글자가 가장 정확히 같은 것 하나만 짚기. 그 메뉴가 화면에 없으면 box_2d는 null.
+- target에는 짚은 버튼 글자를 화면에 보이는 그대로 넣기.${COMMON_RULES}${gridNote(grid)}
 
 반드시 아래 JSON 하나만 출력:
 { "answer": "답", "target": "글자 또는 빈 문자열", "cell": "칸 이름 또는 빈 문자열", "box_2d": [ymin, xmin, ymax, xmax] 또는 null }
 `.trim();
 
 // 2단계: 확대해서 잘라낸 사진에서 버튼 정확한 위치 찾기
-const LOCATE_PROMPT = ({ target }) => `
+const LOCATE_PROMPT = ({ target, grid }) => `
 첨부한 사진은 키오스크(또는 앱) 화면의 일부를 확대한 거야.
 이 사진에서 "${target}" 글자가 적힌 버튼(또는 메뉴 칸)을 찾아.
-- 메뉴 칸이면 그림·이름·가격을 포함한 칸 전체를 감싸는 상자로.
-- 글자가 정확히 같거나 거의 같은 것만 찾기. 비슷한 다른 메뉴와 헷갈리지 않게 글자를 꼭 읽고 확인하기.
+- 먼저 사진 속 글자들을 읽고, "${target}"과 글자가 정확히 같거나 거의 같은 것만 고르기.
+  비슷한 다른 메뉴(예: "아메리카노"와 "헤이즐넛아메리카노")나 위쪽 분류 탭(커피, 음료 등)과 헷갈리지 않기.
+- read에는 네가 고른 버튼에서 실제로 읽은 글자를 그대로 쓰기.
+- 메뉴 칸이면 그림·이름·가격을 포함한 칸 전체를 감싸는 상자로.${grid ? `
+- 사진 위에 분홍색 격자와 칸 이름(가로 ${grid.cols}칸 × 세로 ${grid.rows}칸)이 그려져 있어. 격자는 위치 확인용일 뿐 화면의 일부가 아님.
+- cells에는 그 버튼(메뉴 칸)이 걸쳐 있는 칸 이름을 모두 (1~6개).` : ''}
 - box_2d는 [ymin, xmin, ymax, xmax], 이 사진 크기를 0~1000으로 정규화한 정수.
-- 이 사진에 없으면 found를 false, box_2d를 null.
+- 이 사진에 없거나 글자를 읽을 수 없으면 found를 false, box_2d를 null.
 
 반드시 아래 JSON 하나만 출력:
-{ "found": true, "box_2d": [ymin, xmin, ymax, xmax] }
+{ "found": true, "read": "읽은 글자", "cells": ["칸 이름"], "box_2d": [ymin, xmin, ymax, xmax] }
 `.trim();
+
+// 글자 비교용: 띄어쓰기·괄호·기호 빼고 소문자로
+const squash = (t) => String(t || '').toLowerCase().replace(/[^0-9a-z가-힣]/g, '');
+
+// 2단계에서 읽은 글자가 찾던 버튼 글자와 같은지 (다른 메뉴·탭을 짚는 것 막기)
+function sameLabel(read, target) {
+  const a = squash(read);
+  const b = squash(target);
+  if (!a || !b) return true; // 읽은 글자가 없으면 판단 보류
+  if (a === b) return true;
+  // 온도 표시만 다르면 같은 메뉴로 봄 ("(ICE)아메리카노" ↔ "아메리카노")
+  const noTemp = (t) => t.replace(/^(hot|ice|iced|아이스|핫)|(hot|ice|iced)$/g, '');
+  if (noTemp(a) && noTemp(a) === noTemp(b)) return true;
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  // 한쪽이 다른 쪽에 포함되면, 길이 차이가 작을 때만 같은 버튼으로 봄
+  // ("아메리카노" ⊂ "헤이즐넛아메리카노" 는 다른 메뉴)
+  return long.includes(short) && short.length / long.length >= 0.75;
+}
+
+// 안내 문장에서 격자 칸 이름 지우기 (사용자는 격자를 못 봄)
+function stripCells(text) {
+  return String(text || '')
+    .replace(/\s*\(\s*[A-J]\d{1,2}\s*\)/g, '')
+    .replace(/[A-J]\d{1,2}\s*칸/g, '표시한 곳')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
 
 const SUGGEST_PROMPT = ({ langName }) => `
 너는 어르신이 키오스크나 앱을 혼자 쓸 수 있게 옆에서 도와주는 다정한 도우미 "콕콕"이야.
@@ -167,34 +238,44 @@ function normalizePayment(p) {
 function normalizeChoice(c) {
   if (!c || typeof c !== 'object' || !c.question) return null;
   const options = Array.isArray(c.options) ? [...new Set(c.options.map((o) => String(o).trim()).filter(Boolean))].slice(0, 6) : [];
-  return options.length >= 2 ? { question: String(c.question), options } : null;
+  return options.length >= 2 ? { question: stripCells(c.question), options } : null;
 }
 
 function normalizeGuide(r) {
   const isSensitive = Boolean(r.isSensitive);
-  const choice = normalizeChoice(r.choice);
+  const notFound = ['blurry', 'not_screen', 'no_button', 'cut_off'].includes(r.notFound) ? r.notFound : null;
+  const choice = notFound ? null : normalizeChoice(r.choice);
   const insert = ['card', 'cash', 'pay'].includes(r.insert) ? r.insert : null;
   return {
     step: String(r.step ?? ''),
     stepIndex: Number.isFinite(Number(r.stepIndex)) ? Number(r.stepIndex) : 1,
     totalSteps: Number.isFinite(Number(r.totalSteps)) ? Number(r.totalSteps) : 4,
-    target: choice ? '' : String(r.target ?? ''),
-    cell: choice ? '' : toCell(r.cell),
-    box_2d: isSensitive || choice ? null : toBox(r.box_2d),
-    instruction: String((choice && choice.question) || r.instruction || '화면을 한 번 더 비춰주세요'),
+    target: choice || notFound ? '' : String(r.target ?? ''),
+    cell: choice || notFound ? '' : toCell(r.cell),
+    box_2d: isSensitive || choice || notFound ? null : toBox(r.box_2d),
+    instruction: stripCells((choice && choice.question) || r.instruction || '화면을 한 번 더 비춰주세요'),
     direction: r.direction ?? null,
     isSensitive,
     payment: normalizePayment(r.payment),
     choice,
     insert,
     insertHint: insert && r.insertHint ? String(r.insertHint) : '',
+    notFound,
     done: Boolean(r.done),
   };
 }
 
+function normalizeLocate(r, target) {
+  const box = toBox(r.box_2d);
+  const cells = Array.isArray(r.cells) ? r.cells.map(toCell).filter(Boolean).slice(0, 8) : [];
+  const read = String(r.read || '');
+  const found = Boolean(r.found) && (Boolean(box) || cells.length > 0) && sameLabel(read, target);
+  return { found, read, cells: found ? cells : [], box_2d: found ? box : null };
+}
+
 function normalizeAsk(r) {
   return {
-    answer: String(r.answer || '잘 모르겠어요. 직원에게 한 번 물어봐 주세요'),
+    answer: stripCells(r.answer || '잘 모르겠어요. 직원에게 한 번 물어봐 주세요'),
     target: String(r.target ?? ''),
     cell: toCell(r.cell),
     box_2d: toBox(r.box_2d),
@@ -324,7 +405,7 @@ export default async function handler(req, res) {
   const langName = LANG_NAME[lang] || LANG_NAME.ko;
   const g = grid && Number(grid.cols) > 0 && Number(grid.rows) > 0 ? { cols: Number(grid.cols), rows: Number(grid.rows) } : null;
   const prompt = isLocate
-    ? LOCATE_PROMPT({ target: String(locate).slice(0, 60) })
+    ? LOCATE_PROMPT({ target: String(locate).slice(0, 60), grid: g })
     : isSuggest
     ? SUGGEST_PROMPT({ langName })
     : isAsk
@@ -342,7 +423,7 @@ export default async function handler(req, res) {
     } catch {
       throw Object.assign(new Error('AI 답을 읽지 못했어요. 다시 해주세요'), { detail: text.slice(0, 300) });
     }
-    res.status(200).json(isLocate ? { found: Boolean(parsed.found) && Boolean(toBox(parsed.box_2d)), box_2d: toBox(parsed.box_2d) } : isSuggest ? normalizeSuggest(parsed) : isAsk ? normalizeAsk(parsed) : normalizeGuide(parsed));
+    res.status(200).json(isLocate ? normalizeLocate(parsed, locate) : isSuggest ? normalizeSuggest(parsed) : isAsk ? normalizeAsk(parsed) : normalizeGuide(parsed));
   } catch (err) {
     // 터미널(또는 Vercel 로그)에서 원인 확인용
     console.error('[콕콕 AI 오류]', err?.status || '', err?.message, String(err?.detail || '').slice(0, 300));

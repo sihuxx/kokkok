@@ -18,18 +18,17 @@ function toBase64(canvas, quality = 0.85) {
   return canvas.toDataURL('image/jpeg', quality).split(',')[1];
 }
 
-// 사진 비율에 맞춰 칸이 정사각형에 가깝게: 짧은 변 6칸
-function gridSize(w, h) {
-  const short = 6;
+// 사진 비율에 맞춰 칸이 정사각형에 가깝게: 짧은 변 short칸 (전체 사진 6칸, 확대 사진 8칸)
+function gridSize(w, h, short = 6) {
   const long = Math.max(4, Math.min(10, Math.round((short * Math.max(w, h)) / Math.min(w, h))));
   return w >= h ? { cols: long, rows: short } : { cols: short, rows: long };
 }
 
-export async function addGrid(base64) {
+export async function addGrid(base64, { short = 6 } = {}) {
   const img = await loadImage(base64);
   const w = img.naturalWidth;
   const h = img.naturalHeight;
-  const { cols, rows } = gridSize(w, h);
+  const { cols, rows } = gridSize(w, h, short);
   const canvas = document.createElement('canvas');
   canvas.width = w;
   canvas.height = h;
@@ -83,6 +82,27 @@ function parseCell(cell, { cols, rows }) {
   const r = Number(m[2]) - 1;
   if (c < 0 || c >= cols || r < 0 || r >= rows) return null;
   return { c, r };
+}
+
+// 칸 이름 목록 → 그 칸들을 모두 감싸는 box_2d (0~1000)
+export function cellsToBox(cells, grid) {
+  const list = (cells || []).map((c) => parseCell(c, grid)).filter(Boolean);
+  if (!list.length) return null;
+  const c0 = Math.min(...list.map((p) => p.c));
+  const c1 = Math.max(...list.map((p) => p.c)) + 1;
+  const r0 = Math.min(...list.map((p) => p.r));
+  const r1 = Math.max(...list.map((p) => p.r)) + 1;
+  // 너무 넓게 고르면(버튼 하나보다 큼) 믿지 않음
+  if ((c1 - c0) * (r1 - r0) > 9) return null;
+  const k = (v, n) => Math.round((v / n) * 1000);
+  return [k(r0, grid.rows), k(c0, grid.cols), k(r1, grid.rows), k(c1, grid.cols)];
+}
+
+// 칸 한가운데 위치(0~1 비율)와 칸 크기
+export function cellCenter(cell, grid) {
+  const pos = parseCell(cell, grid);
+  if (!pos) return null;
+  return { x: (pos.c + 0.5) / grid.cols, y: (pos.r + 0.5) / grid.rows, w: 1 / grid.cols, h: 1 / grid.rows };
 }
 
 // 잘라낼 범위(0~1 비율): 고른 칸 + 주변 한 칸씩 (3×3칸).

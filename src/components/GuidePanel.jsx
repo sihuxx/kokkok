@@ -6,6 +6,14 @@ const STAGE_TEXT = {
   locate: '누를 곳을 정확히 찾고 있어요…',
 };
 
+// 못 찾았을 때 이유별로 어떻게 하면 되는지
+const NOT_FOUND_TIPS = {
+  blurry: ['폰을 한 뼘쯤 뒤로 빼주세요', '불빛이 반사되지 않게 살짝 비스듬히 비춰주세요'],
+  not_screen: ['키오스크 화면이 가운데 오도록 비춰주세요'],
+  no_button: ['다른 화면일 수 있어요. 처음 화면이나 이전 화면으로 가보세요', '그래도 없으면 직원에게 물어봐 주세요'],
+  cut_off: ['화살표 쪽으로 폰을 조금 움직여주세요'],
+};
+
 // 화면 아래(PC는 오른쪽) 자막 영역
 // - picker 가 있으면: 하고 싶은 일 고르기 화면
 // - result.choice 가 있으면: 콕콕이 되묻는 질문(메뉴·결제 방법 등)과 선택지
@@ -34,12 +42,27 @@ export default function GuidePanel({
               </div>
               <AskButton onAsk={onChoose} disabled={busy} label="말로 대답하기" typeLabel="글자로 대답하기" placeholder="예: 따뜻한 아메리카노" />
             </div>
+          ) : result?.notFound && !answer ? (
+            <div className="notfound">
+              <span className="notfound-tag">찾지 못했어요</span>
+              <button type="button" className="caption-text" onClick={() => onReplay()} aria-label="안내 다시 듣기">
+                {result.instruction}
+              </button>
+              <ul className="notfound-tips">
+                {(NOT_FOUND_TIPS[result.notFound] || []).map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
           ) : answer ? (
             <div className="answer">
               <span className="caption-sub">질문: "{answer.question}"</span>
               <button type="button" className="caption-text" onClick={() => onReplay(answer.answer)} aria-label="답 다시 듣기">
-                {answer.answer}
+                <Highlighted text={answer.answer} target={answer.target} />
               </button>
+              {answer.locateFailed && !busy && (
+                <p className="caption-sub caption-warn">정확한 위치는 찾지 못해서 표시하지 않았어요. 화면에서 "{answer.target}" 글자를 찾아 눌러주세요</p>
+              )}
             </div>
           ) : (
             <button
@@ -57,6 +80,9 @@ export default function GuidePanel({
               <span className="busy-dot" aria-hidden="true" />
               {STAGE_TEXT[stage]}
             </p>
+          )}
+          {result?.locateFailed && !answer && !busy && (
+            <p className="caption-sub caption-warn">정확한 위치는 찾지 못해서 표시하지 않았어요. 화면에서 "{result.target}" 글자를 찾아 눌러주세요</p>
           )}
           {extra}
           {result?.isSensitive && <p className="caption-sub">이 화면은 저장하지 않아요</p>}
@@ -130,6 +156,9 @@ export function lineFor(result, lang) {
   if (result.payment?.amount && lang === 'ko') {
     const label = result.payment.kind === '송금' ? '보내는 돈은' : '결제 금액은';
     return `${result.instruction}. ${label} ${withCopula(result.payment.amount.trim())}`;
+  }
+  if (result.locateFailed && lang === 'ko') {
+    return `${result.instruction}. 정확한 위치는 찾지 못했어요. 화면에서 글자를 찾아 눌러주세요`;
   }
   return result.instruction;
 }

@@ -80,7 +80,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const analyze = useCallback(
     ({ advance = false } = {}) =>
       run(async (image) => {
-        if (advance && resultRef.current && !resultRef.current.done && !resultRef.current.choice) {
+        if (advance && resultRef.current && !resultRef.current.done && !resultRef.current.choice && !resultRef.current.notFound) {
           historyRef.current = [
             ...historyRef.current,
             { step: resultRef.current.step, instruction: resultRef.current.instruction },
@@ -113,7 +113,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     (question) =>
       run(async (image) => {
         const r = await askScreen({ image, goal: goalRef.current, question, lang: settings.lang, onStage: setStage });
-        setAnswer({ question, answer: r.answer });
+        setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed) });
         setAskBox(r.box_2d);
         setStill(`data:image/jpeg;base64,${image}`);
         speak(r.answer);
@@ -155,7 +155,8 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     return () => window.removeEventListener('resize', onResize);
   }, []);
 
-  const box = askBox || result?.box_2d;
+  // 물어본 답을 보는 중에는 답과 관련된 곳만 표시 (못 찾았으면 이전 표시를 남기지 않음)
+  const box = answer ? askBox : result?.box_2d;
   const rect = box && !result?.isSensitive && !moving ? boxToRect(box, videoRef.current) : null;
   const showStill = Boolean(rect && still && !busy);
   const showDirection = result && !result.target && result.direction && !answer;

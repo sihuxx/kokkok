@@ -26,7 +26,13 @@ const QUICK = [
 // 홈: 한 화면에서 콕콕과 대화하듯 진행
 // 처음: 큰 마이크로 하고 싶은 일 말하기 (아래 작은 버튼은 지름길)
 // 정하면: 같은 화면에서 말한 내용이 말풍선으로 남고, 큰 "키오스크 비추기" 버튼이 나타남
-export default function HomeScreen({ onStart, onSettings }) {
+// 심사위원 체험: 키오스크 없이 홈에서 바로 끝까지 해볼 수 있는 예시
+const DEMOS = [
+  { id: 'cafe', label: '카페 주문', goal: '카페에서 음료 주문하기' },
+  { id: 'hosp', label: '병원 수납', goal: '병원에서 진료비 수납하기' },
+];
+
+export default function HomeScreen({ onStart, onSettings, onDemo }) {
   const { settings } = useSettings();
   const { start, stop, listening, transcript, setTranscript, error } = useSpeechRecognition({
     lang: langInfo(settings.lang).speech,
@@ -171,6 +177,22 @@ export default function HomeScreen({ onStart, onSettings }) {
           </div>
         )}
       </section>
+
+      {onDemo && (
+        <section className="demo-box" aria-labelledby="demo-title">
+          <div className="demo-head">
+            <b id="demo-title">심사위원 바로 체험</b>
+            <span>키오스크 없이 예시 화면으로 처음부터 끝까지</span>
+          </div>
+          <div className="demo-btns">
+            {DEMOS.map((d) => (
+              <button key={d.id} type="button" className="demo-btn" onClick={() => onDemo(d.id, d.goal)}>
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </main>
   );
 }

@@ -21,26 +21,36 @@ export default function App() {
   const { settings } = useSettings();
   const [screen, setScreen] = useState(isInstalledApp ? 'home' : 'landing');
   const [goal, setGoal] = useState('');
+  const [demo, setDemo] = useState(''); // 심사위원 체험 중인 예시 ('cafe' | 'hosp')
 
   const goHome = () => {
     stopSpeaking();
     setGoal('');
+    setDemo('');
     setScreen('home');
   };
 
   const start = useCallback((mode, text) => {
+    setDemo('');
     setGoal(text);
     setScreen(mode === 'camera' ? 'guide' : 'photo');
   }, []);
 
+  // 심사위원 체험: 홈에서 바로 예시 화면으로 (말하기·사진 고르기 없이)
+  const startDemo = useCallback((id, text) => {
+    setDemo(id);
+    setGoal(text);
+    setScreen('photo');
+  }, []);
+
   return (
     <div className="app" style={{ '--fs': settings.fontScale }}>
-      {isMockMode && <div className="mock-badge">체험 모드</div>}
+      {(isMockMode || (screen === 'photo' && demo)) && <div className="mock-badge">체험 모드</div>}
       {screen === 'landing' && <LandingScreen onStart={() => setScreen('home')} />}
-      {screen === 'home' && <HomeScreen onSettings={() => setScreen('settings')} onStart={start} />}
+      {screen === 'home' && <HomeScreen onSettings={() => setScreen('settings')} onStart={start} onDemo={startDemo} />}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('home')} onAbout={() => setScreen('landing')} />}
       {screen === 'guide' && <GuideScreen goal={goal} onDone={() => setScreen('done')} onHome={goHome} />}
-      {screen === 'photo' && <PhotoScreen goal={goal} onDone={() => setScreen('done')} onHome={goHome} />}
+      {screen === 'photo' && <PhotoScreen key={demo || 'photo'} goal={goal} demo={demo} onDone={() => setScreen('done')} onHome={goHome} />}
       {screen === 'done' && <DoneScreen onHome={goHome} />}
     </div>
   );

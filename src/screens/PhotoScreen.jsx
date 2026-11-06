@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeScreen, askScreen, suggestScreen } from '../lib/api.js';
 import { speak, speakUi } from '../lib/speech.js';
 import { useSettings } from '../lib/settings.jsx';
@@ -44,8 +44,10 @@ async function loadSample(name) {
 
 // 사진으로 물어보기: 앱 화면 캡처나 키오스크 사진을 올리면 같은 방식으로 안내
 // 하고 싶은 일(goal)이 없으면: 사진을 보고 AI가 할 만한 일을 추천
-export default function PhotoScreen({ goal: initialGoal = '', onDone, onHome }) {
+// demo: 심사위원 체험 ('cafe' | 'hosp') → 예시 화면을 바로 열고, 미리 맞춰둔 예시 응답으로 항상 같은 결과
+export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone, onHome }) {
   const { settings } = useSettings();
+  const mock = Boolean(demo);
   const imgRef = useRef(null);
   const fileRef = useRef(null);
   const modeRef = useRef('same'); // 'next': 다음 화면 사진 | 'same': 같은 단계 다시
@@ -97,6 +99,7 @@ export default function PhotoScreen({ goal: initialGoal = '', onDone, onHome }) 
           answers: answersRef.current,
           lang: settings.lang,
           onStage: setStage,
+          mock,
         });
         resultRef.current = next;
         setResult(next);
@@ -106,7 +109,7 @@ export default function PhotoScreen({ goal: initialGoal = '', onDone, onHome }) 
           setTimeout(onDone, 1800);
         }
       }),
-    [run, onDone, settings.lang],
+    [run, onDone, settings.lang, mock],
   );
 
   const suggestPhoto = useCallback(
@@ -123,7 +126,7 @@ export default function PhotoScreen({ goal: initialGoal = '', onDone, onHome }) 
   // 다음 화면으로 넘어갈 때: 지금 단계를 완료 기록에 추가 (되묻는 중이었으면 제외)
   const recordStep = () => {
     const r = resultRef.current;
-    if (r && !r.done && !r.choice) historyRef.current = [...historyRef.current, { step: r.step, instruction: r.instruction }];
+    if (r && !r.done && !r.choice && !r.notFound) historyRef.current = [...historyRef.current, { step: r.step, instruction: r.instruction }];
   };
 
   const showPhoto = (p) => {
@@ -191,16 +194,27 @@ export default function PhotoScreen({ goal: initialGoal = '', onDone, onHome }) 
     (question) => {
       if (!photo) return;
       run(async () => {
-        const r = await askScreen({ image: photo.base64, goal: goalRef.current, question, lang: settings.lang, onStage: setStage });
-        setAnswer({ question, answer: r.answer });
+        const r = await askScreen({ image: photo.base64, goal: goalRef.current, question, lang: settings.lang, onStage: setStage, mock });
+        setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed) });
         setAskBox(r.box_2d);
         speak(r.answer);
       });
     },
-    [photo, run, settings.lang],
+    [photo, run, settings.lang, mock],
   );
 
-  const box = askBox || result?.box_2d;
+  // 심사위원 체험: 들어오자마자 예시 화면 첫 장부터 시작
+  const demoStarted = useRef(false);
+  useEffect(() => {
+    if (!demo || demoStarted.current) return;
+    demoStarted.current = true;
+    const set = SAMPLES.find((s) => s.id === demo) || SAMPLES[0];
+    startSample(set);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demo]);
+
+  // 물어본 답을 보는 중에는 답과 관련된 곳만 표시 (못 찾았으면 이전 표시를 남기지 않음)
+  const box = answer ? askBox : result?.box_2d;
   const rect = box && !result?.isSensitive ? boxToRectOnImage(box, imgRef.current) : null;
   const sampleLast = sample && sample.index === sample.set.files.length - 1;
 
@@ -216,7 +230,7 @@ export default function PhotoScreen({ goal: initialGoal = '', onDone, onHome }) 
         <button type="button" className="back-btn back-btn--inline" onClick={onHome}>
           ← 홈
         </button>
-        <h1 className="title-lg">사진으로 보여주기</h1>
+        <h1 className="title-lg">{demo ? '심사위원 체험' : '사진으로 보여주기'}</h1>
         {goal && !photo && <p className="goal-line">하고 싶은 일: "{goal}"</p>}
       </header>
 
