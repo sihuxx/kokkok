@@ -44,7 +44,7 @@ async function loadSample(name) {
 
 // 사진으로 물어보기: 앱 화면 캡처나 키오스크 사진을 올리면 같은 방식으로 안내
 // 하고 싶은 일(goal)이 없으면: 사진을 보고 AI가 할 만한 일을 추천
-// demo: 심사위원 체험 ('cafe' | 'hosp') → 예시 화면을 바로 열고, 미리 맞춰둔 예시 응답으로 항상 같은 결과
+// demo: 예시로 체험해보기 ('cafe' | 'hosp') → 예시 화면을 바로 열고, 미리 맞춰둔 예시 응답으로 항상 같은 결과
 export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone, onHome }) {
   const { settings } = useSettings();
   const mock = Boolean(demo);
@@ -203,7 +203,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
     [photo, run, settings.lang, mock],
   );
 
-  // 심사위원 체험: 들어오자마자 예시 화면 첫 장부터 시작
+  // 예시로 체험해보기: 들어오자마자 예시 화면 첫 장부터 시작
   const demoStarted = useRef(false);
   useEffect(() => {
     if (!demo || demoStarted.current) return;
@@ -230,7 +230,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
         <button type="button" className="back-btn back-btn--inline" onClick={onHome}>
           ← 홈
         </button>
-        <h1 className="title-lg">{demo ? '심사위원 체험' : '사진으로 보여주기'}</h1>
+        <h1 className="title-lg">사진으로 보여주기</h1>
         {goal && !photo && <p className="goal-line">하고 싶은 일: "{goal}"</p>}
       </header>
 

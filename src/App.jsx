@@ -21,7 +21,7 @@ export default function App() {
   const { settings } = useSettings();
   const [screen, setScreen] = useState(isInstalledApp ? 'home' : 'landing');
   const [goal, setGoal] = useState('');
-  const [demo, setDemo] = useState(''); // 심사위원 체험 중인 예시 ('cafe' | 'hosp')
+  const [demo, setDemo] = useState(''); // 체험 중인 예시 ('cafe' | 'hosp')
 
   const goHome = () => {
     stopSpeaking();
@@ -36,7 +36,7 @@ export default function App() {
     setScreen(mode === 'camera' ? 'guide' : 'photo');
   }, []);
 
-  // 심사위원 체험: 홈에서 바로 예시 화면으로 (말하기·사진 고르기 없이)
+  // 예시로 체험해보기: 홈에서 바로 예시 화면으로 (말하기·사진 고르기 없이)
   const startDemo = useCallback((id, text) => {
     setDemo(id);
     setGoal(text);

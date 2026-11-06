@@ -82,7 +82,7 @@ async function withGrid(image, options) {
 // answers: 콕콕이 되물어서 사용자가 고른 답 [{ q, a }] (메뉴, 결제 방법 등)
 
 // 지금 화면을 보내고 다음 행동 받기
-// mock: true 면 예시 응답 사용 (심사위원 체험처럼 결과가 항상 같아야 할 때)
+// mock: true 면 예시 응답 사용 (예시로 체험해보기처럼 결과가 항상 같아야 할 때)
 export async function analyzeScreen({ image, goal, history, answers = [], lang, onStage, mock = false }) {
   onStage?.('read');
   if (isMockMode || mock) return post({ image, goal, history, answers, lang, mock });

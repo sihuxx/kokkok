@@ -110,20 +110,34 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .quick-pill:hover { border-color: var(--main); color: var(--main-press); }
 .quick-pill--more { border-style: dashed; color: var(--ink-sub); }
 .link-btn--left { align-self: flex-start; padding-left: 0; }
-/* 심사위원 바로 체험: 홈 아래 작은 상자 */
-.demo-box {
-  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
-  border: 2px dashed var(--line); border-radius: var(--radius-card); background: var(--soft);
+/* 홈: 작은 예시 버튼 (말하기 어려울 때) */
+.example-line { margin: 4px 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; font-size: calc(16px * var(--fs)); color: var(--ink-sub); }
+.example-line > span { margin-right: 2px; }
+.example-btn {
+  min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--soft);
+  color: var(--ink); font-size: calc(16px * var(--fs)); font-weight: 600;
 }
-.demo-head { display: flex; flex-direction: column; gap: 2px; }
-.demo-head b { font-family: var(--font-display); font-weight: 400; font-size: calc(19px * var(--fs)); color: var(--ink); }
-.demo-head span { font-size: calc(15px * var(--fs)); color: var(--ink-sub); }
-.demo-btns { display: flex; gap: 8px; }
-.demo-btn {
-  flex: 1; min-height: 52px; border-radius: 14px; border: 2px solid var(--main); background: #fff;
-  color: var(--main-press); font-size: calc(18px * var(--fs)); font-weight: 700;
+.example-btn:hover { color: var(--main-press); }
+
+/* 홈: 시작 버튼 */
+.go-lead { margin: 0 0 4px; font-size: calc(17px * var(--fs)); font-weight: 600; color: var(--ink-sub); }
+.go-btn.go-btn--sub { background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: none; }
+.go-btn.go-btn--sub:active { background: var(--soft); }
+.go-btn.go-btn--sub .go-icon { background: var(--soft); color: var(--main); }
+.go-btn.go-btn--sub .go-text span { color: var(--ink-sub); }
+
+/* 홈: 예시로 체험해보기 (작게) */
+.demo-line {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: calc(16px * var(--fs)); color: var(--ink-sub);
 }
-.demo-btn:hover { background: var(--main); color: #fff; }
+.demo-links { display: flex; gap: 6px; }
+.demo-link {
+  min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff;
+  color: var(--ink); font-size: calc(16px * var(--fs)); font-weight: 700;
+}
+.demo-link:hover { border-color: var(--main); color: var(--main-press); }
 
 .home-go { display: flex; flex-direction: column; align-items: stretch; gap: 8px; animation: fadeUpSm 0.4s ease; }
 .go-btn {
@@ -575,9 +589,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
   .home .mic { width: 156px; height: 156px; }
   .home .type-form { max-width: 420px; }
   .home-next { margin-top: 0; background: #fff; border: 2px solid var(--line); border-radius: 28px; padding: 32px; }
-  .demo-box { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; margin-top: 28px; padding: 18px 24px; }
-  .demo-btns { flex: none; }
-  .demo-btn { flex: none; min-width: 160px; }
+  .go-btn--sub { min-height: 104px; }
+  .go-btn.go-btn--sub .go-text b { font-size: calc(26px * var(--fs)); }
   .home-quick { border-top: 0; padding-top: 0; gap: 14px; }
   .home .label { font-size: calc(19px * var(--fs)); }
   .quick-pill { min-height: 60px; font-size: calc(20px * var(--fs)); padding: 0 22px; }

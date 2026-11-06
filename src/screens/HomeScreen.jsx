@@ -12,60 +12,51 @@ function CameraIcon({ size = 30 }) {
   );
 }
 
-// 자주 하는 일: 말하기 어려울 때 쓰는 지름길 (앞의 3개만 보이고 나머지는 더보기)
-// 대충만 정해도 됨: 메뉴·결제 방법은 안내 중에 콕콕이 다시 물어봄
-const QUICK = [
+// 말하기 어려울 때 쓰는 예시 (작은 글자 버튼). 대충만 정해도 됨: 메뉴·결제 방법은 안내 중에 콕콕이 다시 물어봄
+const EXAMPLES = [
   { label: '카페 주문', goal: '카페에서 음료 주문하기' },
   { label: '병원 수납', goal: '병원에서 진료비 수납하기' },
   { label: '기차표', goal: '기차표 예매하기' },
-  { label: '영화관 매점', goal: '영화관 매점에서 간식 주문하기' },
   { label: '패스트푸드', goal: '패스트푸드점에서 햄버거 주문하기' },
-  { label: '은행 송금', goal: '은행 앱으로 송금하기' },
 ];
 
-// 홈: 한 화면에서 콕콕과 대화하듯 진행
-// 처음: 큰 마이크로 하고 싶은 일 말하기 (아래 작은 버튼은 지름길)
-// 정하면: 같은 화면에서 말한 내용이 말풍선으로 남고, 큰 "키오스크 비추기" 버튼이 나타남
-// 심사위원 체험: 키오스크 없이 홈에서 바로 끝까지 해볼 수 있는 예시
+// 예시로 체험해보기: 키오스크가 없어도 예시 화면으로 처음부터 끝까지
 const DEMOS = [
   { id: 'cafe', label: '카페 주문', goal: '카페에서 음료 주문하기' },
   { id: 'hosp', label: '병원 수납', goal: '병원에서 진료비 수납하기' },
 ];
 
+// 홈: 왼쪽(폰은 위) 하고 싶은 일 말하기, 오른쪽(폰은 아래) 시작 버튼
+// 하고 싶은 일은 말해도 되고 안 해도 됨 (안 하면 화면을 보고 콕콕이 골라줌)
 export default function HomeScreen({ onStart, onSettings, onDemo }) {
   const { settings } = useSettings();
   const { start, stop, listening, transcript, setTranscript, error } = useSpeechRecognition({
     lang: langInfo(settings.lang).speech,
   });
-  const [goal, setGoal] = useState(null); // null: 아직 안 정함 · '': 화면 보고 골라주기
+  const [goal, setGoal] = useState('');
   const [typing, setTyping] = useState(!speechSupported);
   const [typed, setTyped] = useState('');
-  const [more, setMore] = useState(false);
 
   const pick = (text) => {
     setGoal(text);
-    speakUi(text ? `${text}, 알겠어요. 키오스크를 비춰주세요` : '화면을 보여주시면 할 일을 골라드릴게요');
+    setTyping(false);
+    speakUi(`${text}, 알겠어요. 카메라나 사진으로 시작해주세요`);
   };
 
   const reset = () => {
-    setGoal(null);
+    setGoal('');
     setTyped('');
     setTranscript('');
   };
 
   // 말이 끝나면 그 내용으로 정하기
   useEffect(() => {
-    if (!listening && transcript) {
-      setGoal(transcript);
-      speakUi(`${transcript}, 알겠어요. 키오스크를 비춰주세요`);
-    }
+    if (!listening && transcript) pick(transcript);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listening, transcript]);
 
-  const picked = goal !== null;
-  const quick = more ? QUICK : QUICK.slice(0, 3);
-
   return (
-    <main className={`screen home ${picked ? 'home--picked' : ''}`}>
+    <main className={`screen home ${goal ? 'home--picked' : ''}`}>
       <div className="home-top">
         <span className="brand">
           <span className="brand-mark" aria-hidden="true" />
@@ -84,7 +75,14 @@ export default function HomeScreen({ onStart, onSettings, onDemo }) {
           무엇을 도와드릴까요?
         </h1>
 
-        {!picked ? (
+        {goal ? (
+          <div className="home-said" key="said">
+            <p className="said-bubble">"{goal}"</p>
+            <button type="button" className="link-btn" onClick={reset}>
+              다시 말하기
+            </button>
+          </div>
+        ) : (
           <div className="home-talk" key="talk">
             {speechSupported && (
               <>
@@ -128,71 +126,54 @@ export default function HomeScreen({ onStart, onSettings, onDemo }) {
                 글자로 입력하기
               </button>
             )}
-          </div>
-        ) : (
-          <div className="home-said" key="said">
-            <p className="said-bubble">{goal ? `"${goal}"` : '화면을 보고 할 일을 골라드릴게요'}</p>
-            <button type="button" className="link-btn" onClick={reset}>
-              다시 말하기
-            </button>
+            <p className="example-line">
+              <span>예시</span>
+              {EXAMPLES.map((x) => (
+                <button key={x.label} type="button" className="example-btn" onClick={() => pick(x.goal)}>
+                  {x.label}
+                </button>
+              ))}
+            </p>
           </div>
         )}
       </section>
 
       <section className="home-next">
-        {!picked ? (
-          <div className="home-quick" key="quick">
-            <h2 className="label">이런 걸 도와드려요</h2>
-            <div className="quick-pills">
-              {quick.map((q) => (
-                <button key={q.label} type="button" className="quick-pill" onClick={() => pick(q.goal)}>
-                  {q.label}
+        <div className="home-go">
+          <p className="go-lead">{goal ? '이제 키오스크 화면을 보여주세요' : '말하지 않아도 화면을 보고 골라드려요'}</p>
+          <button type="button" className="go-btn" onClick={() => onStart('camera', goal)}>
+            <span className="go-icon">
+              <CameraIcon />
+            </span>
+            <span className="go-text">
+              <b>카메라로 시작하기</b>
+              <span>키오스크 화면을 비춰주세요</span>
+            </span>
+          </button>
+          <button type="button" className="go-btn go-btn--sub" onClick={() => onStart('photo', goal)}>
+            <span className="go-icon">
+              <PhotoIcon size={28} />
+            </span>
+            <span className="go-text">
+              <b>사진으로 시작하기</b>
+              <span>찍어둔 사진이나 캡처를 올려주세요</span>
+            </span>
+          </button>
+        </div>
+
+        {onDemo && (
+          <div className="demo-line">
+            <span>키오스크가 없다면</span>
+            <div className="demo-links">
+              {DEMOS.map((d) => (
+                <button key={d.id} type="button" className="demo-link" onClick={() => onDemo(d.id, d.goal)}>
+                  {d.label} 체험
                 </button>
               ))}
-              {!more && (
-                <button type="button" className="quick-pill quick-pill--more" onClick={() => setMore(true)}>
-                  더보기
-                </button>
-              )}
             </div>
-            <button type="button" className="link-btn link-btn--left" onClick={() => pick('')}>
-              잘 모르겠어요 · 화면 보고 골라주세요
-            </button>
-          </div>
-        ) : (
-          <div className="home-go" key="go">
-            <button type="button" className="go-btn" onClick={() => onStart('camera', goal)}>
-              <span className="go-icon">
-                <CameraIcon />
-              </span>
-              <span className="go-text">
-                <b>키오스크 비추기</b>
-                <span>카메라가 켜지면 화면을 비춰주세요</span>
-              </span>
-            </button>
-            <button type="button" className="photo-link" onClick={() => onStart('photo', goal)}>
-              <PhotoIcon size={22} />
-              사진으로 보여주기
-            </button>
           </div>
         )}
       </section>
-
-      {onDemo && (
-        <section className="demo-box" aria-labelledby="demo-title">
-          <div className="demo-head">
-            <b id="demo-title">심사위원 바로 체험</b>
-            <span>키오스크 없이 예시 화면으로 처음부터 끝까지</span>
-          </div>
-          <div className="demo-btns">
-            {DEMOS.map((d) => (
-              <button key={d.id} type="button" className="demo-btn" onClick={() => onDemo(d.id, d.goal)}>
-                {d.label}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
     </main>
   );
 }
