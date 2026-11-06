@@ -92,32 +92,40 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .mic-label { margin: 0; font-size: calc(21px * var(--fs)); font-weight: 700; color: var(--main); }
 .live-caption { margin: 0; font-size: calc(24px * var(--fs)); font-weight: 800; text-align: center; }
 .type-form { width: 100%; display: flex; flex-direction: column; gap: 12px; }
-.quick { width: 100%; margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
-.quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.quick-item {
-  min-height: 60px; border-radius: 16px; border: 0; background: var(--soft); color: var(--ink);
-  font-family: var(--font-display); font-size: calc(21px * var(--fs)); font-weight: 400;
-}
-.quick-item:hover { background: #fbe0d8; }
-.quick-unsure {
-  min-height: 56px; border-radius: 16px; border: 2px dashed var(--line); background: #fff; color: var(--ink-sub);
-  font-size: calc(17px * var(--fs)); font-weight: 700;
-}
-.step-chip {
-  align-self: flex-start; font-size: calc(15px * var(--fs)); font-weight: 800; color: var(--main-press);
-  background: var(--soft); border-radius: 999px; padding: 4px 12px;
-}
-.home-main { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-.home-main .step-chip { align-self: center; }
-.home-sub { margin: 0; text-align: center; font-size: calc(18px * var(--fs)); line-height: 1.5; color: var(--ink-sub); }
-.home-mic { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 
-/* 방법 고르기 (2단계) */
-.way { align-items: stretch; gap: 18px; padding-top: calc(76px + env(safe-area-inset-top)); }
-.way-goal { display: flex; flex-direction: column; gap: 6px; background: var(--soft); border-radius: var(--radius-card); padding: 18px 20px; }
-.way-goal .step-chip { background: #fff; }
-.way-goal-text { margin: 0; font-family: var(--font-display); font-size: calc(26px * var(--fs)); line-height: 1.35; animation: pop 0.4s ease; }
-.way-title { margin-top: 6px; }
+/* 홈 (한 화면 대화형): 처음엔 큰 마이크, 정하면 말풍선 + 큰 비추기 버튼 */
+.home-ask { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.home-talk, .home-said { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; animation: fadeUpSm 0.35s ease; }
+.said-bubble {
+  margin: 0; max-width: 100%; background: var(--main); color: #fff; border-radius: 26px 26px 8px 26px; padding: 16px 24px;
+  font-family: var(--font-display); font-size: calc(26px * var(--fs)); line-height: 1.35; text-align: center; animation: pop 0.4s ease;
+}
+.home-next { margin-top: auto; }
+.home-quick { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 18px; }
+.quick-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.quick-pill {
+  min-height: 52px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink);
+  font-size: calc(18px * var(--fs)); font-weight: 700;
+}
+.quick-pill:hover { border-color: var(--main); color: var(--main-press); }
+.quick-pill--more { border-style: dashed; color: var(--ink-sub); }
+.link-btn--left { align-self: flex-start; padding-left: 0; }
+.home-go { display: flex; flex-direction: column; align-items: stretch; gap: 8px; animation: fadeUpSm 0.4s ease; }
+.go-btn {
+  display: flex; align-items: center; gap: 16px; min-height: 100px; padding: 18px 22px; text-align: left;
+  border: 0; border-radius: 26px; background: var(--main); color: #fff; box-shadow: 0 10px 24px rgba(200, 64, 46, 0.28);
+}
+.go-btn:active { background: var(--main-press); transform: scale(0.98); }
+.go-icon { flex: none; width: 60px; height: 60px; border-radius: 18px; background: rgba(255, 255, 255, 0.18); display: grid; place-items: center; }
+.go-text { display: flex; flex-direction: column; gap: 2px; }
+.go-text b { font-family: var(--font-display); font-weight: 400; font-size: calc(28px * var(--fs)); line-height: 1.25; }
+.go-text span { font-size: calc(16px * var(--fs)); opacity: 0.9; }
+.photo-link {
+  align-self: center; display: inline-flex; align-items: center; gap: 8px; min-height: 52px; padding: 0 12px;
+  border: 0; background: none; color: var(--ink-sub); font-size: calc(18px * var(--fs)); font-weight: 700;
+  text-decoration: underline; text-underline-offset: 5px;
+}
+.photo-link:hover { color: var(--main-press); }
 
 /* 보기 설정 */
 .settings { align-items: stretch; gap: 22px; }
@@ -332,6 +340,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .home-top { display: flex; justify-content: space-between; align-items: center; }
 .settings-btn--inline { position: static; }
 .home-title { text-align: center; }
+.home-top { align-self: stretch; }
 .mode-list { display: flex; flex-direction: column; gap: 14px; }
 .mode-card {
   display: flex; align-items: center; gap: 16px; min-height: 108px; padding: 18px; text-align: left;
@@ -537,30 +546,23 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
   .onboard-art .ob-bubble--ai { box-shadow: 0 2px 10px rgba(42, 26, 23, 0.06); }
   .onboard-art .ob-way:not(.ob-way--main) { border-color: #fff; }
 
-  /* 홈: 왼쪽 말하기, 오른쪽 자주 하는 일 */
+  /* 홈: 왼쪽 질문·마이크(또는 말풍선), 오른쪽 패널(지름길 → 정한 뒤엔 비추기 버튼) */
   .home {
-    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px;
-    align-content: center; max-width: 1100px; margin: 0 auto; width: 100%;
+    display: grid; grid-template-columns: minmax(0, 1fr) 460px; column-gap: 72px;
+    align-content: center; align-items: center; max-width: 1100px; margin: 0 auto; width: 100%;
   }
   .home-top { position: absolute; top: 32px; left: 56px; right: 56px; }
   .home-title { font-size: calc(48px * var(--fs)); }
-  .home-sub { font-size: calc(20px * var(--fs)); max-width: 24em; }
   .home .mic { width: 156px; height: 156px; }
   .home .type-form { max-width: 420px; }
-  .home .quick {
-    margin-top: 0; align-self: center; background: #fff; border-radius: 28px; padding: 32px; border: 2px solid var(--line);
-  }
+  .home-next { margin-top: 0; background: #fff; border: 2px solid var(--line); border-radius: 28px; padding: 32px; }
+  .home-quick { border-top: 0; padding-top: 0; gap: 14px; }
   .home .label { font-size: calc(19px * var(--fs)); }
-  .home .quick-grid { gap: 14px; }
-  .home .quick-item { min-height: 96px; font-size: calc(25px * var(--fs)); }
-  .home .quick-unsure { min-height: 64px; font-size: calc(19px * var(--fs)); }
+  .quick-pill { min-height: 60px; font-size: calc(20px * var(--fs)); padding: 0 22px; }
+  .go-btn { min-height: 120px; }
+  .go-text b { font-size: calc(32px * var(--fs)); }
+  .go-text span { font-size: calc(17px * var(--fs)); }
 
-  /* 방법 고르기: 카드 2개를 가로로 */
-  .way { max-width: 960px; margin: 0 auto; width: 100%; justify-content: center; gap: 24px; }
-  .way .back-btn { left: 56px; top: 32px; }
-  .way-goal { padding: 24px 28px; }
-  .way-goal-text { font-size: calc(32px * var(--fs)); }
-  .mode-list--two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .mode-card { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 240px; padding: 28px; gap: 24px; }
   .mode-card:hover { border-color: var(--main); transform: translateY(-4px); transition: transform 0.2s ease, border-color 0.2s ease; }
   .mode-card--primary:hover { border-color: var(--main-press); }
