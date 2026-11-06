@@ -4,11 +4,12 @@
 //   goal: 하고 싶은 일, history: [{ step, instruction }],
 //   question?: 말로 물어본 질문 (있으면 "물어보기" 모드),
 //   suggest?: true 면 하고 싶은 일을 아직 안 정한 상태 → 화면을 보고 할 만한 일 추천,
+//   recover?: true 면 "잘못 눌렀어요" → 되돌아가는 버튼 안내,
 //   lang?: 'ko' | 'en' | 'zh' | 'ja' | 'vi', mock?: boolean
 // }
 // 응답: 안내 모드는 README의 "AI 응답 형식", 물어보기 모드는 { answer, target, box_2d },
 //       추천 모드는 { place, greeting, suggestions }
-import { mockAnalyze, mockAsk, mockSuggest } from './_mock.js';
+import { mockAnalyze, mockAsk, mockRecover, mockSuggest } from './_mock.js';
 
 const LANG_NAME = { ko: '한국어', en: '영어', zh: '중국어(간체)', ja: '일본어', vi: '베트남어' };
 
@@ -112,6 +113,47 @@ ${FLOW_GUIDE}
   "insert": null 또는 "card" 또는 "cash" 또는 "pay",
   "insertHint": "",
   "notFound": null 또는 "blurry" 또는 "not_screen" 또는 "no_button" 또는 "cut_off",
+  "done": false
+}
+`.trim();
+
+// "잘못 눌렀어요": 엉뚱한 버튼을 눌러서 원하지 않는 화면이 나온 상태 → 되돌아가는 버튼 하나 짚기
+const RECOVER_PROMPT = ({ goal, history, answers, langName, grid }) => `
+너는 어르신이 키오스크나 앱을 혼자 쓸 수 있게 옆에서 도와주는 다정한 도우미 "콕콕"이야.
+사용자가 하고 싶은 일: "${goal}"
+지금까지 진행한 단계: ${history.length ? history.map((h, i) => `${i + 1}. ${h.step} - ${h.instruction}`).join(' / ') : '없음'}
+사용자가 이미 답한 내용: ${answers.length ? answers.map((a) => `"${a.q}" → "${a.a}"`).join(' / ') : '없음'}
+
+사용자가 버튼을 잘못 눌러서, 첨부한 사진처럼 원하지 않는 화면이 나왔어.
+하고 싶은 일로 돌아가려면 지금 눌러야 할 버튼 딱 하나를 골라.
+
+되돌아가는 방법 고르는 순서 (앞에 있는 것일수록 먼저):
+1. 팝업·옵션 창이 떠 있으면: "닫기", "X", "취소", "아니오"
+2. 원하지 않은 메뉴가 장바구니(담은 메뉴)에 들어가 있으면: 그 메뉴 줄의 "X"·"삭제"·"-" 버튼
+3. 다른 화면으로 넘어갔으면: "이전", "뒤로", "<" 버튼
+4. 위 방법이 없을 때만: "처음으로", "홈" (지금까지 고른 것이 지워질 수 있으니 instruction에 그렇게 말해주기)
+- 지금 화면이 사실은 하고 싶은 일에 맞는 화면이면(잘못 누른 게 아니면), 되돌아가지 말고 원래 하던 대로 다음에 누를 버튼을 짚기.
+- instruction은 ${langName}로 쓴 쉬운 존댓말. "괜찮아요."로 시작하고, 위치 + 버튼 글자 + 눌러주세요.
+  예: "괜찮아요. 오른쪽 위 X를 눌러서 창을 닫아주세요"
+- step은 "되돌아가기" (잘못 누른 게 아니면 원래 단계 이름).${COMMON_RULES}${gridNote(grid)}
+- 확실한 버튼이 없으면 target은 빈 문자열, box_2d는 null, notFound는 "no_button", instruction은 직원에게 도움을 청하라는 안내.
+
+반드시 아래 JSON 하나만 출력:
+{
+  "step": "되돌아가기",
+  "stepIndex": 1,
+  "totalSteps": 5,
+  "target": "누를 버튼 글자 또는 빈 문자열",
+  "cell": "버튼이 있는 칸 이름(격자가 있을 때) 또는 빈 문자열",
+  "box_2d": [ymin, xmin, ymax, xmax] 또는 null,
+  "instruction": "안내 문장",
+  "direction": null,
+  "isSensitive": false,
+  "payment": null,
+  "choice": null,
+  "insert": null,
+  "insertHint": "",
+  "notFound": null,
   "done": false
 }
 `.trim();
@@ -376,7 +418,7 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { image, goal = '', history = [], answers: rawAnswers = [], question = '', suggest = false, locate = '', grid = null, lang = 'ko', mock = false } = req.body || {};
+  const { image, goal = '', history = [], answers: rawAnswers = [], question = '', suggest = false, recover = false, locate = '', grid = null, lang = 'ko', mock = false } = req.body || {};
   const provider = pickProvider();
   const answers = (Array.isArray(rawAnswers) ? rawAnswers : [])
     .filter((x) => x && x.q && x.a)
@@ -385,6 +427,7 @@ export default async function handler(req, res) {
   const isLocate = Boolean(locate);
   const isAsk = Boolean(question) && !isLocate;
   const isSuggest = Boolean(suggest) && !isAsk;
+  const isRecover = Boolean(recover) && !isLocate && !isAsk && !isSuggest;
 
   // 키가 하나도 없거나 체험 모드면 가짜 응답
   if (mock || !provider) {
@@ -392,7 +435,7 @@ export default async function handler(req, res) {
       res.status(200).json({ found: false, box_2d: null, mock: true });
       return;
     }
-    const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question) : mockAnalyze(history, goal, answers);
+    const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question) : isRecover ? mockRecover() : mockAnalyze(history, goal, answers);
     res.status(200).json({ ...base, mock: true, mockReason: mock ? 'request' : 'no-key' });
     return;
   }
@@ -410,6 +453,8 @@ export default async function handler(req, res) {
     ? SUGGEST_PROMPT({ langName })
     : isAsk
       ? ASK_PROMPT({ goal, question, langName, grid: g })
+      : isRecover
+      ? RECOVER_PROMPT({ goal, history, answers, langName, grid: g })
       : GUIDE_PROMPT({ goal, history, answers, langName, grid: g });
 
   try {

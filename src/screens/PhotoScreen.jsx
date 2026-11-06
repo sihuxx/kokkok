@@ -50,7 +50,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
   const mock = Boolean(demo);
   const imgRef = useRef(null);
   const fileRef = useRef(null);
-  const modeRef = useRef('same'); // 'next': 다음 화면 사진 | 'same': 같은 단계 다시
+  const modeRef = useRef('same'); // 'next': 다음 화면 사진 | 'same': 같은 단계 다시 | 'wrong': 잘못 누른 뒤 화면
   const historyRef = useRef([]);
   const doneRef = useRef(false); // 완료 화면 이동은 한 번만
   const goalRef = useRef(initialGoal);
@@ -67,6 +67,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
   const [result, setResult] = useState(null);
   const [answer, setAnswer] = useState(null);
   const [askBox, setAskBox] = useState(null);
+  const [rough, setRough] = useState(null); // 정확한 위치를 찾는 동안 먼저 보여줄 대략 위치
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [, setTick] = useState(0);
@@ -74,6 +75,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
   const run = useCallback(async (task) => {
     setBusy(true);
     setError('');
+    setRough(null);
     try {
       await task();
       setNotice('');
@@ -84,6 +86,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
     } finally {
       setBusy(false);
       setStage('');
+      setRough(null);
     }
   }, []);
 
@@ -99,6 +102,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
           answers: answersRef.current,
           lang: settings.lang,
           onStage: setStage,
+          onRough: setRough,
           mock,
         });
         resultRef.current = next;
@@ -123,10 +127,37 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
     [run, settings.lang],
   );
 
-  // 다음 화면으로 넘어갈 때: 지금 단계를 완료 기록에 추가 (되묻는 중이었으면 제외)
+  // 다음 화면으로 넘어갈 때: 지금 단계를 완료 기록에 추가 (되묻는 중·되돌아가기 안내였으면 제외)
   const recordStep = () => {
     const r = resultRef.current;
-    if (r && !r.done && !r.choice && !r.notFound) historyRef.current = [...historyRef.current, { step: r.step, instruction: r.instruction }];
+    if (r && !r.done && !r.choice && !r.notFound && !r.recover) historyRef.current = [...historyRef.current, { step: r.step, instruction: r.instruction }];
+  };
+
+  // 잘못 눌렀어요: 잘못 누른 뒤 화면 사진을 보고 되돌아가는 버튼 안내
+  // 방금 기록한 단계는 실제로는 못 한 거라 빼기 (두 번 해도 한 번만)
+  const recoverPhoto = (p) => {
+    setPhoto(p);
+    run(async () => {
+      const prev = resultRef.current;
+      if (!prev?.recover && historyRef.current.length) historyRef.current = historyRef.current.slice(0, -1);
+      setAnswer(null);
+      setAskBox(null);
+      const r = await analyzeScreen({
+        image: p.base64,
+        goal: goalRef.current,
+        history: historyRef.current,
+        answers: answersRef.current,
+        lang: settings.lang,
+        onStage: setStage,
+        onRough: setRough,
+        mock,
+        recover: true,
+      });
+      const next = { ...r, recover: true, done: false, stepIndex: prev?.stepIndex ?? r.stepIndex, totalSteps: prev?.totalSteps ?? r.totalSteps };
+      resultRef.current = next;
+      setResult(next);
+      speak(lineFor(next, settings.lang));
+    });
   };
 
   const showPhoto = (p) => {
@@ -146,7 +177,8 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
     try {
       const p = await fileToJpeg(file);
       setSample(null);
-      showPhoto(p);
+      if (modeRef.current === 'wrong') recoverPhoto(p);
+      else showPhoto(p);
     } catch {
       setError('이 사진은 열 수 없어요. 다른 사진을 골라주세요');
     }
@@ -194,8 +226,8 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
     (question) => {
       if (!photo) return;
       run(async () => {
-        const r = await askScreen({ image: photo.base64, goal: goalRef.current, question, lang: settings.lang, onStage: setStage, mock });
-        setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed) });
+        const r = await askScreen({ image: photo.base64, goal: goalRef.current, question, lang: settings.lang, onStage: setStage, onRough: setRough, mock });
+        setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed), roughBox: r.roughBox });
         setAskBox(r.box_2d);
         speak(r.answer);
       });
@@ -215,7 +247,10 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
 
   // 물어본 답을 보는 중에는 답과 관련된 곳만 표시 (못 찾았으면 이전 표시를 남기지 않음)
   const box = answer ? askBox : result?.box_2d;
-  const rect = box && !result?.isSensitive ? boxToRectOnImage(box, imgRef.current) : null;
+  const rect = box && !busy && !result?.isSensitive ? boxToRectOnImage(box, imgRef.current) : null;
+  // 대략 위치: 찾는 중이면 방금 받은 것, 다 찾았는데 정확한 자리를 못 찾았으면 결과에 남은 것
+  const roughBox = busy ? rough : answer ? answer.roughBox : result?.roughBox;
+  const roughRect = !rect && roughBox ? boxToRectOnImage(roughBox, imgRef.current) : null;
   const sampleLast = sample && sample.index === sample.set.files.length - 1;
 
   let caption;
@@ -292,8 +327,9 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
         <>
           <div className="photo-stage">
             <img ref={imgRef} src={photo.dataUrl} alt="올린 화면 사진" onLoad={() => setTick((n) => n + 1)} />
-            {busy && <div className="scan-frame scan-frame--photo" aria-hidden="true" />}
-            {rect && !busy && <div className="marker marker--photo" style={rect} aria-hidden="true" />}
+            {busy && !roughRect && <div className="scan-frame scan-frame--photo" aria-hidden="true" />}
+            {rect && <div className="marker marker--photo" style={rect} aria-hidden="true" />}
+            {roughRect && <div className="marker-rough" style={roughRect} aria-hidden="true" />}
           </div>
           <div className="photo-side">
             {sample && (
@@ -312,6 +348,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
               answers={answers}
               busy={busy}
               stage={stage}
+              rough={Boolean(rough)}
               notice={notice}
               mockReason={(result || suggest)?.mockReason}
               onAsk={ask}
@@ -341,6 +378,9 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
                     </button>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => pick('same')} disabled={busy}>
                       다시 고르기
+                    </button>
+                    <button type="button" className="btn btn-outline btn-sm btn-oops" onClick={() => pick('wrong')} disabled={busy}>
+                      잘못 눌렀어요
                     </button>
                   </>
                 )

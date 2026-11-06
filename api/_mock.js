@@ -173,6 +173,24 @@ export function mockAsk(question = '') {
   };
 }
 
+// "잘못 눌렀어요" 체험용: 화면마다 버튼이 달라서 위치 표시는 하지 않음
+export function mockRecover() {
+  return {
+    step: '되돌아가기',
+    stepIndex: 1,
+    totalSteps: 5,
+    target: '',
+    box_2d: null,
+    instruction: '괜찮아요. 화면에 있는 이전, 취소, X 버튼 중 하나를 눌러주세요',
+    direction: null,
+    isSensitive: false,
+    payment: null,
+    choice: null,
+    insert: null,
+    done: false,
+  };
+}
+
 export function mockSuggest() {
   return {
     place: '카페 키오스크',

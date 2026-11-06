@@ -30,6 +30,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const [result, setResult] = useState(null);
   const [answer, setAnswer] = useState(null); // 말로 물어본 질문과 답
   const [askBox, setAskBox] = useState(null); // 답과 관련된 표시 위치
+  const [rough, setRough] = useState(null); // 정확한 위치를 찾는 동안 먼저 보여줄 대략 위치
   const [still, setStill] = useState(''); // 분석한 순간의 화면 (data URL)
   const [moving, setMoving] = useState(false);
   const [error, setError] = useState('');
@@ -50,6 +51,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     busyRef.current = true;
     setBusy(true);
     setError('');
+    setRough(null);
     try {
       await task(image);
       setNotice('');
@@ -61,8 +63,15 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
       busyRef.current = false;
       setBusy(false);
       setStage('');
+      setRough(null);
     }
   }, []);
+
+  // 대략 위치를 받으면: 분석 중인 화면을 멈춰 보여주고 그 위에 흐린 표시
+  const roughFor = (image) => (b) => {
+    setStill(`data:image/jpeg;base64,${image}`);
+    setRough(b);
+  };
 
   // 하고 싶은 일을 아직 안 정했을 때: 화면을 보고 할 만한 일 추천
   const suggestNow = useCallback(
@@ -80,7 +89,8 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const analyze = useCallback(
     ({ advance = false } = {}) =>
       run(async (image) => {
-        if (advance && resultRef.current && !resultRef.current.done && !resultRef.current.choice && !resultRef.current.notFound) {
+        const prev = resultRef.current;
+        if (advance && prev && !prev.done && !prev.choice && !prev.notFound && !prev.recover) {
           historyRef.current = [
             ...historyRef.current,
             { step: resultRef.current.step, instruction: resultRef.current.instruction },
@@ -93,6 +103,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
           answers: answersRef.current,
           lang: settings.lang,
           onStage: setStage,
+          onRough: roughFor(image),
         });
         resultRef.current = next;
         setResult(next);
@@ -112,11 +123,40 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const ask = useCallback(
     (question) =>
       run(async (image) => {
-        const r = await askScreen({ image, goal: goalRef.current, question, lang: settings.lang, onStage: setStage });
-        setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed) });
+        const r = await askScreen({ image, goal: goalRef.current, question, lang: settings.lang, onStage: setStage, onRough: roughFor(image) });
+        setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed), roughBox: r.roughBox });
         setAskBox(r.box_2d);
         setStill(`data:image/jpeg;base64,${image}`);
         speak(r.answer);
+      }),
+    [run, settings.lang],
+  );
+
+  // 잘못 눌렀어요: 지금 화면에서 되돌아가는 버튼 안내
+  // 방금 "다음 단계"로 기록된 것은 실제로는 못 한 거라 기록에서 빼기 (두 번 눌러도 한 번만)
+  const recover = useCallback(
+    () =>
+      run(async (image) => {
+        const prev = resultRef.current;
+        if (!prev?.recover && historyRef.current.length) historyRef.current = historyRef.current.slice(0, -1);
+        const r = await analyzeScreen({
+          image,
+          goal: goalRef.current,
+          history: historyRef.current,
+          answers: answersRef.current,
+          lang: settings.lang,
+          onStage: setStage,
+          onRough: roughFor(image),
+          recover: true,
+        });
+        // 단계 표시는 그대로 두고 "되돌아가기"만 보여줌
+        const next = { ...r, recover: true, done: false, stepIndex: prev?.stepIndex ?? r.stepIndex, totalSteps: prev?.totalSteps ?? r.totalSteps };
+        resultRef.current = next;
+        setResult(next);
+        setStill(`data:image/jpeg;base64,${image}`);
+        setAnswer(null);
+        setAskBox(null);
+        speak(lineFor(next, settings.lang));
       }),
     [run, settings.lang],
   );
@@ -157,8 +197,11 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
 
   // 물어본 답을 보는 중에는 답과 관련된 곳만 표시 (못 찾았으면 이전 표시를 남기지 않음)
   const box = answer ? askBox : result?.box_2d;
-  const rect = box && !result?.isSensitive && !moving ? boxToRect(box, videoRef.current) : null;
-  const showStill = Boolean(rect && still && !busy);
+  const rect = box && !busy && !result?.isSensitive && !moving ? boxToRect(box, videoRef.current) : null;
+  // 대략 위치: 찾는 중이면 방금 받은 것, 다 찾았는데 정확한 자리를 못 찾았으면 결과에 남은 것
+  const roughBox = busy ? rough : answer ? answer.roughBox : result?.roughBox;
+  const roughRect = !rect && roughBox && !moving ? boxToRect(roughBox, videoRef.current) : null;
+  const showStill = Boolean((rect || roughRect) && still);
   const showDirection = result && !result.target && result.direction && !answer;
 
   let caption;
@@ -187,7 +230,8 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
         {moving && goal && result && !busy && <span className="still-chip">움직이는 중이에요 · 멈추면 다시 찾아드려요</span>}
 
         {busy && <div className="scan-frame" aria-hidden="true" />}
-        {rect && !busy && <div className="marker" style={rect} aria-hidden="true" />}
+        {rect && <div className="marker" style={rect} aria-hidden="true" />}
+        {roughRect && <div className="marker-rough" style={roughRect} aria-hidden="true" />}
 
         {showDirection && !busy && (
           <div className="direction" aria-hidden="true">
@@ -211,6 +255,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
         answers={answers}
         busy={busy}
         stage={stage}
+        rough={Boolean(rough)}
         notice={notice}
         mockReason={(result || suggest)?.mockReason}
         onAsk={ask}
@@ -224,6 +269,9 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
             </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => analyze()} disabled={busy}>
               다시 보기
+            </button>
+            <button type="button" className="btn btn-outline btn-sm btn-oops" onClick={recover} disabled={busy}>
+              잘못 눌렀어요
             </button>
           </>
         }

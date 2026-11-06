@@ -46,11 +46,26 @@ function nearFirstCell(box, cell, grid) {
 // 2단계: 그 칸 주변을 확대해 자르고, 더 촘촘한 격자를 그려서 버튼이 걸친 칸들 + 읽은 글자를 다시 받음
 //        읽은 글자가 다르거나(다른 메뉴·탭), 1단계 칸과 너무 멀면 버림
 // 못 찾으면 표시하지 않고 locateFailed 로 "위치를 못 찾았다"고 알림
-async function refineBox(result, image, grid, onStage, mock) {
-  if (mock || result.mock || result.isSensitive || !result.target) return result;
+// 대략 위치: 1단계에서 고른 칸 하나 (정확한 위치를 찾는 동안 먼저 보여주고, 못 찾으면 "이 근처"로 남김)
+// 칸 하나는 버튼보다 작을 때가 많아서, 한가운데를 기준으로 조금 넓혀서 "이 근처"로 보여줌
+function roughBoxOf(result, grid) {
+  if (!result.target || result.isSensitive || !result.cell) return null;
+  const box = cellsToBox([result.cell], grid);
+  if (!box) return null;
+  const [y0, x0, y1, x1] = box;
+  const padY = (y1 - y0) * 0.3;
+  const padX = (x1 - x0) * 0.3;
+  const clamp = (v) => Math.round(Math.min(1000, Math.max(0, v)));
+  return [clamp(y0 - padY), clamp(x0 - padX), clamp(y1 + padY), clamp(x1 + padX)];
+}
+
+async function refineBox(result, image, grid, onStage, onRough) {
+  if (result.mock || result.isSensitive || !result.target) return result;
+  const roughBox = roughBoxOf(result, grid);
+  if (roughBox) onRough?.(roughBox);
   onStage?.('locate');
   const region = regionAround({ cell: result.cell, box: result.box_2d }, grid);
-  if (!region) return { ...result, box_2d: null, locateFailed: true };
+  if (!region) return { ...result, box_2d: null, roughBox, locateFailed: true };
   try {
     const crop = await cropImage(image, region);
     const fine = await withGrid(crop, { short: 8 });
@@ -62,11 +77,11 @@ async function refineBox(result, image, grid, onStage, mock) {
     const local = loc.found ? pickLocateBox(loc, fine || { cols: 1, rows: 1 }) : null;
     const box = local && boxFromRegion(local, region);
     if (box && nearFirstCell(box, result.cell, grid)) return { ...result, box_2d: box };
-    // 확대해서도 못 찾음 → 엉뚱한 곳을 짚지 않고, 위치를 못 찾았다고 솔직하게 알림
-    return { ...result, box_2d: null, locateFailed: true };
+    // 확대해서도 못 찾음 → 정확한 자리는 짚지 않고, 대략 위치(칸)만 "이 근처"로 보여줌
+    return { ...result, box_2d: null, roughBox, locateFailed: true };
   } catch {
-    // 2단계 연결이 실패하면 1단계 칸 위치만이라도 믿을 수 있을 때 사용, 아니면 표시하지 않음
-    return result.cell ? result : { ...result, box_2d: null, locateFailed: true };
+    // 2단계 연결이 실패해도 대략 위치는 보여줌
+    return { ...result, box_2d: null, roughBox, locateFailed: true };
   }
 }
 
@@ -83,21 +98,23 @@ async function withGrid(image, options) {
 
 // 지금 화면을 보내고 다음 행동 받기
 // mock: true 면 예시 응답 사용 (예시로 체험해보기처럼 결과가 항상 같아야 할 때)
-export async function analyzeScreen({ image, goal, history, answers = [], lang, onStage, mock = false }) {
+// recover: true 면 "잘못 눌렀어요" → 되돌아가는 버튼 안내
+// onRough: 정확한 위치를 찾는 동안 먼저 보여줄 대략 위치(box_2d)를 받음
+export async function analyzeScreen({ image, goal, history, answers = [], lang, onStage, onRough, mock = false, recover = false }) {
   onStage?.('read');
-  if (isMockMode || mock) return post({ image, goal, history, answers, lang, mock });
+  if (isMockMode || mock) return post({ image, goal, history, answers, lang, mock, recover });
   const g = await withGrid(image);
-  const r = await post({ image: g?.base64 || image, grid: g && { cols: g.cols, rows: g.rows }, goal, history, answers, lang });
-  return g ? refineBox(r, image, g, onStage) : r;
+  const r = await post({ image: g?.base64 || image, grid: g && { cols: g.cols, rows: g.rows }, goal, history, answers, lang, recover });
+  return g ? refineBox(r, image, g, onStage, onRough) : r;
 }
 
 // 지금 화면을 보며 사용자의 질문에 답 받기
-export async function askScreen({ image, goal, question, lang, onStage, mock = false }) {
+export async function askScreen({ image, goal, question, lang, onStage, onRough, mock = false }) {
   onStage?.('read');
   if (isMockMode || mock) return post({ image, goal, question, lang, mock });
   const g = await withGrid(image);
   const r = await post({ image: g?.base64 || image, grid: g && { cols: g.cols, rows: g.rows }, goal, question, lang });
-  return g ? refineBox(r, image, g, onStage) : r;
+  return g ? refineBox(r, image, g, onStage, onRough) : r;
 }
 
 // 하고 싶은 일을 아직 안 정했을 때: 화면을 보고 할 만한 일 추천 받기

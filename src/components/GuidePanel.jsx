@@ -4,7 +4,14 @@ import AskButton from './AskButton.jsx';
 const STAGE_TEXT = {
   read: '화면을 읽고 있어요…',
   locate: '누를 곳을 정확히 찾고 있어요…',
+  rough: '대략 이쯤이에요. 정확한 곳을 찾고 있어요…',
 };
+
+// 정확한 자리를 못 찾았을 때 안내 (대략 위치가 있으면 "이 근처")
+const nearLine = (target, rough) =>
+  rough
+    ? `정확한 자리는 못 찾았지만 표시한 근처에 있어요. "${target}" 글자를 찾아 눌러주세요`
+    : `정확한 위치는 찾지 못해서 표시하지 않았어요. 화면에서 "${target}" 글자를 찾아 눌러주세요`;
 
 // 못 찾았을 때 이유별로 어떻게 하면 되는지
 const NOT_FOUND_TIPS = {
@@ -20,7 +27,7 @@ const NOT_FOUND_TIPS = {
 // - 없으면: 안내 자막(또는 질문에 대한 답) + 물어보기 + 버튼들
 // - notice: AI 연결 문제처럼 사용자가 알아야 할 원인
 export default function GuidePanel({
-  caption, result, answer, goal, answers = [], busy, stage, onReplay, onAsk, onChoose, actions, picker, notice, mockReason, extra,
+  caption, result, answer, goal, answers = [], busy, stage, rough = false, onReplay, onAsk, onChoose, actions, picker, notice, mockReason, extra,
 }) {
   const choice = !answer && result?.choice;
   return (
@@ -60,30 +67,29 @@ export default function GuidePanel({
               <button type="button" className="caption-text" onClick={() => onReplay(answer.answer)} aria-label="답 다시 듣기">
                 <Highlighted text={answer.answer} target={answer.target} />
               </button>
-              {answer.locateFailed && !busy && (
-                <p className="caption-sub caption-warn">정확한 위치는 찾지 못해서 표시하지 않았어요. 화면에서 "{answer.target}" 글자를 찾아 눌러주세요</p>
-              )}
+              {answer.locateFailed && !busy && <p className="caption-sub caption-warn">{nearLine(answer.target, answer.roughBox)}</p>}
             </div>
           ) : (
-            <button
-              key={result?.instruction || (typeof caption === 'string' ? caption : 'caption')}
-              type="button"
-              className="caption-text"
-              onClick={() => onReplay()}
-              aria-label="안내 다시 듣기"
-            >
-              {caption}
-            </button>
+            <>
+              {result?.recover && !busy && <span className="recover-tag">괜찮아요, 되돌아가요</span>}
+              <button
+                key={result?.instruction || (typeof caption === 'string' ? caption : 'caption')}
+                type="button"
+                className="caption-text"
+                onClick={() => onReplay()}
+                aria-label="안내 다시 듣기"
+              >
+                {caption}
+              </button>
+            </>
           )}
           {busy && stage && (
             <p className="caption-sub busy-line">
               <span className="busy-dot" aria-hidden="true" />
-              {STAGE_TEXT[stage]}
+              {STAGE_TEXT[stage === 'locate' && rough ? 'rough' : stage]}
             </p>
           )}
-          {result?.locateFailed && !answer && !busy && (
-            <p className="caption-sub caption-warn">정확한 위치는 찾지 못해서 표시하지 않았어요. 화면에서 "{result.target}" 글자를 찾아 눌러주세요</p>
-          )}
+          {result?.locateFailed && !answer && !busy && <p className="caption-sub caption-warn">{nearLine(result.target, result.roughBox)}</p>}
           {extra}
           {result?.isSensitive && <p className="caption-sub">이 화면은 저장하지 않아요</p>}
           {goal && (
@@ -158,7 +164,9 @@ export function lineFor(result, lang) {
     return `${result.instruction}. ${label} ${withCopula(result.payment.amount.trim())}`;
   }
   if (result.locateFailed && lang === 'ko') {
-    return `${result.instruction}. 정확한 위치는 찾지 못했어요. 화면에서 글자를 찾아 눌러주세요`;
+    return result.roughBox
+      ? `${result.instruction}. 표시한 근처에 있어요. 글자를 찾아 눌러주세요`
+      : `${result.instruction}. 정확한 위치는 찾지 못했어요. 화면에서 글자를 찾아 눌러주세요`;
   }
   return result.instruction;
 }

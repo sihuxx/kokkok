@@ -111,31 +111,24 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .quick-pill--more { border-style: dashed; color: var(--ink-sub); }
 .link-btn--left { align-self: flex-start; padding-left: 0; }
 /* 홈: 작은 예시 버튼 (말하기 어려울 때) */
-.example-line { margin: 4px 0 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; font-size: calc(16px * var(--fs)); color: var(--ink-sub); }
-.example-line > span { margin-right: 2px; }
+.example-line { margin: 6px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .example-btn {
-  min-height: 36px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--soft);
-  color: var(--ink); font-size: calc(16px * var(--fs)); font-weight: 600;
+  min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--main); background: #fff;
+  color: var(--main-press); font-size: calc(16px * var(--fs)); font-weight: 700;
 }
-.example-btn:hover { color: var(--main-press); }
+.example-btn:hover { background: var(--main); color: #fff; }
 
 /* 홈: 시작 버튼 */
-.go-lead { margin: 0 0 4px; font-size: calc(17px * var(--fs)); font-weight: 600; color: var(--ink-sub); }
 .go-btn.go-btn--sub { background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: none; }
 .go-btn.go-btn--sub:active { background: var(--soft); }
 .go-btn.go-btn--sub .go-icon { background: var(--soft); color: var(--main); }
 .go-btn.go-btn--sub .go-text span { color: var(--ink-sub); }
 
 /* 홈: 예시로 체험해보기 (작게) */
-.demo-line {
-  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
-  font-size: calc(16px * var(--fs)); color: var(--ink-sub);
-}
-.demo-links { display: flex; gap: 6px; }
+.demo-line { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
 .demo-link {
-  min-height: 40px; padding: 0 14px; border-radius: 12px; border: 1.5px solid var(--line); background: #fff;
-  color: var(--ink); font-size: calc(16px * var(--fs)); font-weight: 700;
+  flex: 1; min-height: 46px; padding: 0 12px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff;
+  color: var(--ink-sub); font-size: calc(16px * var(--fs)); font-weight: 700;
 }
 .demo-link:hover { border-color: var(--main); color: var(--main-press); }
 
@@ -157,8 +150,10 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .photo-link:hover { color: var(--main-press); }
 
 /* 보기 설정 */
-.settings { align-items: stretch; gap: 22px; }
-.seg { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.settings { align-items: stretch; gap: 30px; }
+.seg { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; }
+/* legend 는 flex gap 이 안 먹어서 아래 여백을 따로 줌 */
+.seg > legend { margin-bottom: 14px; }
 .seg-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg-item {
   flex: 1 1 0; min-width: 88px; min-height: 56px; border-radius: 14px; border: 2px solid var(--line);
@@ -211,6 +206,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .marker::after { animation-delay: 0.25s; border-color: var(--marker); }
 @keyframes ripple { 0% { opacity: 0.9; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.18); } }
 @keyframes markerIn { from { opacity: 0; transform: scale(1.25); } to { opacity: 1; transform: scale(1); } }
+
+/* 대략 위치: 정확한 곳을 찾는 동안(또는 못 찾았을 때) "이쯤"을 흐리게 */
+.marker-rough {
+  position: absolute; z-index: 2; border: 4px dashed var(--marker); border-radius: 18px;
+  background: rgba(200, 64, 46, 0.14); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.7);
+  transition: all 0.25s ease; animation: fadeIn 0.25s ease, roughPulse 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes roughPulse { 50% { background: rgba(200, 64, 46, 0.04); } }
 
 .scan-frame {
   position: absolute; z-index: 2; inset: 90px 18px 18px; border: 4px dashed #fff; border-radius: 20px;
@@ -266,6 +270,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .notfound-tag { align-self: flex-start; background: var(--ink); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: calc(14px * var(--fs)); font-weight: 800; }
 .notfound .caption-text { min-height: 0; }
 .notfound-tips { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 4px; font-size: calc(17px * var(--fs)); color: var(--ink-sub); line-height: 1.45; }
+.recover-tag { align-self: flex-start; background: var(--done); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: calc(14px * var(--fs)); font-weight: 800; }
+/* 잘못 눌렀어요: 한 줄 전체, 덜 눈에 띄게 */
+.caption-actions .btn-oops { grid-column: 1 / -1; border-style: dashed; color: var(--ink-sub); }
 .choice-tag { align-self: flex-start; background: var(--main); color: #fff; border-radius: 999px; padding: 4px 12px; font-size: calc(14px * var(--fs)); font-weight: 800; }
 .choice .caption-text { min-height: 0; }
 .insert {
@@ -589,7 +596,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
   .home .mic { width: 156px; height: 156px; }
   .home .type-form { max-width: 420px; }
   .home-next { margin-top: 0; background: #fff; border: 2px solid var(--line); border-radius: 28px; padding: 32px; }
-  .go-btn--sub { min-height: 104px; }
+  .go-btn.go-btn--sub { min-height: 100px; }
   .go-btn.go-btn--sub .go-text b { font-size: calc(26px * var(--fs)); }
   .home-quick { border-top: 0; padding-top: 0; gap: 14px; }
   .home .label { font-size: calc(19px * var(--fs)); }
