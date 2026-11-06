@@ -7,27 +7,36 @@ import { useSettings } from '../lib/settings.jsx';
 import { boxToRect } from '../lib/geometry.js';
 import { ArrowIcon } from '../components/Icons.jsx';
 import PaymentCard from '../components/PaymentCard.jsx';
+import InsertGuide from '../components/InsertGuide.jsx';
 import GoalPicker from '../components/GoalPicker.jsx';
-import GuidePanel, { Highlighted, lineFor } from '../components/GuidePanel.jsx';
+import GuidePanel, { Highlighted, StepCard, addAnswer, lineFor } from '../components/GuidePanel.jsx';
 
 const RETRY = '괜찮아요, 화면을 한 번 더 비춰주세요';
 
 // 카메라로 키오스크를 비추며 한 단계씩 안내받는 화면
-// 하고 싶은 일(goal)이 없으면: 카메라가 바로 켜지고, AI가 화면을 보고 할 만한 일을 추천
+// - 하고 싶은 일(goal)이 없으면: AI가 화면을 보고 할 만한 일을 추천
+// - 누를 곳을 찾으면: 분석한 순간의 화면을 멈춰서 보여주고 그 위에 표시
+//   (폰이 흔들려도 표시가 엉뚱한 곳을 가리키지 않게)
+// - 폰을 움직이면: 다시 실시간 화면 → 멈추면 다시 분석
 export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) {
   const { settings } = useSettings();
   const videoRef = useRef(null);
   const camera = useCamera(videoRef);
   const [goal, setGoal] = useState(initialGoal);
+  const [answers, setAnswers] = useState([]);
   const [suggest, setSuggest] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState('');
   const [result, setResult] = useState(null);
   const [answer, setAnswer] = useState(null); // 말로 물어본 질문과 답
   const [askBox, setAskBox] = useState(null); // 답과 관련된 표시 위치
+  const [still, setStill] = useState(''); // 분석한 순간의 화면 (data URL)
+  const [moving, setMoving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState(''); // AI 연결 문제 원인
   const [, setTick] = useState(0); // 화면 크기 바뀔 때 표시 위치 다시 계산
   const goalRef = useRef(initialGoal);
+  const answersRef = useRef([]);
   const historyRef = useRef([]);
   const resultRef = useRef(null);
   const busyRef = useRef(false);
@@ -51,6 +60,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     } finally {
       busyRef.current = false;
       setBusy(false);
+      setStage('');
     }
   }, []);
 
@@ -58,6 +68,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const suggestNow = useCallback(
     () =>
       run(async (image) => {
+        setStage('read');
         const s = await suggestScreen({ image, lang: settings.lang });
         setSuggest(s);
         speak(s.greeting);
@@ -69,15 +80,23 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const analyze = useCallback(
     ({ advance = false } = {}) =>
       run(async (image) => {
-        if (advance && resultRef.current && !resultRef.current.done) {
+        if (advance && resultRef.current && !resultRef.current.done && !resultRef.current.choice) {
           historyRef.current = [
             ...historyRef.current,
             { step: resultRef.current.step, instruction: resultRef.current.instruction },
           ];
         }
-        const next = await analyzeScreen({ image, goal: goalRef.current, history: historyRef.current, lang: settings.lang });
+        const next = await analyzeScreen({
+          image,
+          goal: goalRef.current,
+          history: historyRef.current,
+          answers: answersRef.current,
+          lang: settings.lang,
+          onStage: setStage,
+        });
         resultRef.current = next;
         setResult(next);
+        setStill(`data:image/jpeg;base64,${image}`);
         setAnswer(null);
         setAskBox(null);
         speak(lineFor(next, settings.lang));
@@ -93,13 +112,22 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const ask = useCallback(
     (question) =>
       run(async (image) => {
-        const r = await askScreen({ image, goal: goalRef.current, question, lang: settings.lang });
+        const r = await askScreen({ image, goal: goalRef.current, question, lang: settings.lang, onStage: setStage });
         setAnswer({ question, answer: r.answer });
         setAskBox(r.box_2d);
+        setStill(`data:image/jpeg;base64,${image}`);
         speak(r.answer);
       }),
     [run, settings.lang],
   );
+
+  // 콕콕이 되물은 질문(메뉴, 결제 방법 등)에 답하기 → 같은 단계를 다시 안내
+  const choose = (option) => {
+    const q = resultRef.current?.choice?.question || '';
+    answersRef.current = addAnswer(answersRef.current, q, option);
+    setAnswers(answersRef.current);
+    analyze();
+  };
 
   const pickGoal = (g) => {
     goalRef.current = g;
@@ -115,9 +143,10 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     return () => clearTimeout(t);
   }, [camera, analyze, suggestNow]);
 
-  // 화면이 바뀌고 멈추면 → 다음 단계 자동 분석 (하고 싶은 일을 정한 뒤에만)
+  // 화면이 바뀌고 멈추면 → 다음 단계 자동 분석 (하고 싶은 일을 정한 뒤, 되묻는 중이 아닐 때)
   useFrameChange(videoRef, () => analyze({ advance: true }), {
-    enabled: camera === 'ready' && Boolean(goal) && !result?.done,
+    enabled: camera === 'ready' && Boolean(goal) && !result?.done && !result?.choice,
+    onMotion: setMoving,
   });
 
   useEffect(() => {
@@ -127,10 +156,9 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   }, []);
 
   const box = askBox || result?.box_2d;
-  const rect = box && !result?.isSensitive ? boxToRect(box, videoRef.current) : null;
+  const rect = box && !result?.isSensitive && !moving ? boxToRect(box, videoRef.current) : null;
+  const showStill = Boolean(rect && still && !busy);
   const showDirection = result && !result.target && result.direction && !answer;
-  const stepIndex = result?.stepIndex ?? 1;
-  const totalSteps = Math.max(result?.totalSteps ?? 4, stepIndex);
 
   let caption;
   if (camera === 'denied') caption = '카메라 사용을 허용해주세요';
@@ -146,23 +174,16 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     <main className="screen guide">
       <div className="camera">
         <video ref={videoRef} className="camera-video" playsInline muted autoPlay />
+        {showStill && <img className="camera-still" src={still} alt="" aria-hidden="true" />}
 
         <button type="button" className="back-btn back-btn--float" onClick={onHome}>
           ← 홈
         </button>
 
-        {goal && result && (
-          <div className="step-card">
-            <b>
-              {stepIndex} / {totalSteps} 단계{result?.step ? ` · ${result.step}` : ''}
-            </b>
-            <div className="step-bar" aria-hidden="true">
-              {Array.from({ length: totalSteps }, (_, i) => (
-                <span key={i} className={i + 1 < stepIndex ? 'is-done' : i + 1 === stepIndex ? 'is-now' : ''} />
-              ))}
-            </div>
-          </div>
-        )}
+        {goal && result && <StepCard result={result} />}
+
+        {showStill && <span className="still-chip">화면을 멈춰서 보여드려요 · 표시된 곳을 누르세요</span>}
+        {moving && goal && result && !busy && <span className="still-chip">움직이는 중이에요 · 멈추면 다시 찾아드려요</span>}
 
         {busy && <div className="scan-frame" aria-hidden="true" />}
         {rect && !busy && <div className="marker" style={rect} aria-hidden="true" />}
@@ -173,9 +194,10 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
           </div>
         )}
 
-        {result?.payment && !answer && (
+        {!answer && (result?.payment || result?.insert) && (
           <div className="pay-float">
-            <PaymentCard payment={result.payment} mock={result.mock} />
+            {result.payment && <PaymentCard payment={result.payment} mock={result.mock} />}
+            {result.insert && <InsertGuide kind={result.insert} hint={result.insertHint} />}
           </div>
         )}
       </div>
@@ -185,10 +207,13 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
         result={result}
         answer={answer}
         goal={goal}
+        answers={answers}
         busy={busy}
+        stage={stage}
         notice={notice}
         mockReason={(result || suggest)?.mockReason}
         onAsk={ask}
+        onChoose={choose}
         onReplay={(text) => speak(text || lineFor(result, settings.lang), { force: true })}
         picker={!goal && !cameraProblem ? <GoalPicker suggest={suggest} busy={busy} error={error} onPick={pickGoal} /> : null}
         actions={

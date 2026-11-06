@@ -25,12 +25,13 @@ function ArtIntro() {
       </div>
       <div className="ob-stats">
         <span>
-          <b>2.5배</b> 늘어난 키오스크
+          <b>64.2%</b> 키오스크 주문이 어렵다는 어르신
         </span>
         <span>
-          <b>약 18%</b> 혼자 쓸 수 있는 어르신
+          <b>17.9%</b> 혼자 쓸 수 있는 어르신
         </span>
       </div>
+      <p className="ob-source">65세 이상 기준 · 보건복지부 2020 노인실태조사, 한국보건사회연구원 2023 노인실태조사 분석</p>
     </div>
   );
 }
@@ -48,7 +49,7 @@ function ArtGuide() {
         </div>
       </div>
       <div className="ob-chips">
-        <span>노란 표시</span>
+        <span>동그라미 표시</span>
         <span>큰 자막</span>
         <span>목소리</span>
       </div>
@@ -56,12 +57,17 @@ function ArtGuide() {
   );
 }
 
-// 3단계 그림: 말로 물어보기 + 결제 확인
+// 3단계 그림: 콕콕이 먼저 물어보기 + 카드 넣는 곳 안내
 function ArtAsk() {
   return (
     <div className="ob-art ob-art--ask" aria-hidden="true">
-      <div className="ob-bubble ob-bubble--me">카드 어디 넣어?</div>
-      <div className="ob-bubble ob-bubble--ai">화면 아래 카드 투입구에 칩이 위로 오게 넣어주세요</div>
+      <div className="ob-bubble ob-bubble--ai">어떻게 계산하실 건가요?</div>
+      <div className="ob-answers">
+        <span className="is-on">카드</span>
+        <span>현금</span>
+        <span>페이</span>
+      </div>
+      <div className="ob-bubble ob-bubble--ai">화면 아래 카드 투입구에 꽂아주세요. 끝날 때까지 빼지 마세요</div>
       <div className="ob-pay">
         <span className="ob-pay-kind">결제 전 확인</span>
         <div className="ob-pay-row">
@@ -73,21 +79,24 @@ function ArtAsk() {
   );
 }
 
-// 4단계 그림: 세 가지 시작 방법
+// 4단계 그림: 말하기 → 보여주기 → 안내받기 순서
 function ArtStart() {
   return (
     <div className="ob-art ob-art--start" aria-hidden="true">
       <div className="ob-way ob-way--main">
-        <CameraIcon />
-        <b>카메라로 비추기</b>
-      </div>
-      <div className="ob-way">
-        <PhotoIcon size={28} />
-        <b>사진으로 물어보기</b>
-      </div>
-      <div className="ob-way">
+        <span className="ob-num">1</span>
         <MicIcon size={28} />
-        <b>말로 시작하기</b>
+        <b>하고 싶은 일 말하기</b>
+      </div>
+      <div className="ob-way">
+        <span className="ob-num">2</span>
+        <CameraIcon />
+        <b>카메라나 사진으로 보여주기</b>
+      </div>
+      <div className="ob-way">
+        <span className="ob-num">3</span>
+        <PhotoIcon size={28} />
+        <b>콕콕 짚어주는 곳 누르기</b>
       </div>
     </div>
   );
@@ -113,29 +122,29 @@ const STEPS = [
         <em>콕콕</em> 짚어드려요
       </>
     ),
-    desc: '화면 위 노란 동그라미, 큰 자막, 천천히 읽어주는 목소리로 한 단계씩 안내해요.',
+    desc: '화면 위 동그라미 표시, 큰 자막, 천천히 읽어주는 목소리로 한 단계씩 안내해요.',
     Art: ArtGuide,
   },
   {
     title: (
       <>
-        궁금하면
+        헷갈리면
         <br />
-        <em>말로</em> 물어보세요
+        콕콕이 <em>먼저</em> 물어봐요
       </>
     ),
-    desc: '지금 화면을 보고 답해드려요. 결제·송금 전에는 금액을 크게 한 번 더 확인해드려요.',
+    desc: '어떤 메뉴인지, 카드·현금·페이 중 무엇으로 낼지 여쭤보고 카드 넣는 곳까지 알려드려요. 결제 전에는 금액도 크게 확인해드려요.',
     Art: ArtAsk,
   },
   {
     title: (
       <>
-        편한 방법으로
+        말하고, 보여주면
         <br />
-        <em>시작</em>해요
+        <em>끝</em>이에요
       </>
     ),
-    desc: '키오스크는 카메라로, 폰 앱은 화면 사진으로, 아니면 하고 싶은 일을 말로 시작하세요.',
+    desc: '먼저 하고 싶은 일을 말씀하세요. 그다음 키오스크는 카메라로, 폰 앱은 사진으로 보여주시면 돼요.',
     Art: ArtStart,
   },
 ];
@@ -174,37 +183,42 @@ export default function LandingScreen({ onStart }) {
       </div>
 
       <div className="onboard-left">
-      <section className="onboard-text" key={`t${step}`} aria-live="polite">
-        <h1 className="onboard-title">{title}</h1>
-        <p className="onboard-desc">{desc}</p>
-      </section>
+        <section className="onboard-text" aria-live="polite">
+          {/* 단계 표시는 제목 위에 */}
+          <div className="dots" role="tablist" aria-label="소개 단계">
+            {STEPS.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={i === step}
+                aria-label={`${i + 1}단계`}
+                className={`dot ${i === step ? 'is-on' : ''}`}
+                onClick={() => go(i)}
+              />
+            ))}
+          </div>
+          <h1 className="onboard-title" key={`t${step}`}>
+            {title}
+          </h1>
+          <p className="onboard-desc" key={`d${step}`}>
+            {desc}
+          </p>
+        </section>
 
-      <div className="onboard-foot">
-        <div className="dots" role="tablist" aria-label="소개 단계">
-          {STEPS.map((_, i) => (
-            <button
-              key={i}
-              type="button"
-              role="tab"
-              aria-selected={i === step}
-              aria-label={`${i + 1}단계`}
-              className={`dot ${i === step ? 'is-on' : ''}`}
-              onClick={() => go(i)}
-            />
-          ))}
-        </div>
-        <div className="onboard-actions">
-          {step > 0 && (
-            <button type="button" className="btn btn-outline" onClick={() => go(step - 1)}>
-              이전
+        <div className="onboard-foot">
+          <div className="onboard-actions">
+            {step > 0 && (
+              <button type="button" className="btn btn-outline" onClick={() => go(step - 1)}>
+                이전
+              </button>
+            )}
+            <button type="button" className="btn btn-primary" onClick={last ? onStart : () => go(step + 1)}>
+              {last ? '콕콕 시작하기' : '다음'}
             </button>
-          )}
-          <button type="button" className="btn btn-primary" onClick={last ? onStart : () => go(step + 1)}>
-            {last ? '콕콕 시작하기' : '다음'}
-          </button>
+          </div>
+          {last && <p className="source">영상은 저장하지 않으며, 비밀번호·카드번호 화면은 분석하지 않아요</p>}
         </div>
-        {last && <p className="source">영상은 저장하지 않으며, 비밀번호·카드번호 화면은 분석하지 않아요</p>}
-      </div>
       </div>
 
       <div className="onboard-art" key={`a${step}`}>

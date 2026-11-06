@@ -27,10 +27,11 @@ const gridNote = (grid) =>
 - cell에는 누를 버튼(또는 메뉴 칸)의 한가운데가 들어 있는 칸 이름을 넣기. 글자를 먼저 읽고, 그 글자가 있는 칸을 신중하게 확인하기.`
     : '';
 
-const GUIDE_PROMPT = ({ goal, history, langName, grid }) => `
+const GUIDE_PROMPT = ({ goal, history, answers, langName, grid }) => `
 너는 어르신이 키오스크나 앱을 혼자 쓸 수 있게 옆에서 도와주는 다정한 도우미 "콕콕"이야.
 사용자가 하고 싶은 일: "${goal}"
 지금까지 진행한 단계: ${history.length ? history.map((h, i) => `${i + 1}. ${h.step} - ${h.instruction}`).join(' / ') : '없음'}
+사용자가 이미 답한 내용: ${answers.length ? answers.map((a) => `"${a.q}" → "${a.a}"`).join(' / ') : '없음'}
 
 첨부한 사진은 사용자가 비춘 키오스크(또는 앱) 화면이야.
 지금 화면이 어떤 단계인지 판단하고, 목적을 이루기 위해 지금 눌러야 할 버튼 딱 하나를 골라.
@@ -45,6 +46,19 @@ const GUIDE_PROMPT = ({ goal, history, langName, grid }) => `
   recipient는 송금일 때 받는 사람 이름, warning은 송금일 때 보이스피싱 주의 문장(${langName}).
   화면에 보이지 않는 금액이나 이름은 절대 지어내지 말고, 금액이 안 보이면 payment는 null.
 - 목적이 이미 끝난 화면(주문 완료, 영수증 출력, 이체 완료 등)이면 done을 true로.
+- 되묻기(choice): 이 화면에서 버튼을 고르려면 사용자의 선택이 필요한데 목적과 이미 답한 내용만으로 정할 수 없으면,
+  마음대로 고르지 말고 choice를 채우기. 예: 어떤 메뉴인지, 따뜻한 것·차가운 것, 크기, 몇 장인지, 어느 역인지.
+  question은 ${langName}로 쓴 짧은 존댓말 질문, options는 화면에 보이는 선택지 글자 그대로 2~6개.
+  이때 target은 빈 문자열, box_2d는 null, instruction은 question과 같은 문장.
+  이미 답한 질문은 다시 묻지 말고, 목적에 이미 나와 있으면(예: "따뜻한 아메리카노") 묻지 말기.
+- 결제 방법을 고르는 화면(카드·현금·간편결제 등)인데 사용자가 결제 방법을 아직 답하지 않았으면 반드시 choice로 물어보기.
+  question은 "어떻게 계산하실 건가요?", options는 화면에 있는 방법 중에서 (예: "카드", "현금", "페이").
+  사용자가 고른 방법이 있으면 그 버튼을 짚어주기.
+- 카드·현금을 넣거나 폰을 대야 하는 화면(예: "카드를 넣어주세요", "결제를 진행해주세요")이면 insert를 채우기:
+  사용자가 고른 결제 방법에 따라 "card"(카드 꽂기), "cash"(현금 넣기), "pay"(폰을 단말기에 대기) 중 하나.
+  고른 방법을 모르면 화면 안내를 따르고, 그래도 모르면 "card".
+  instruction에는 넣는 곳을 쉽게 설명하기 (예: "카드를 화면 아래 카드 투입구에 꽂아주세요. 결제가 끝날 때까지 빼지 마세요").
+  사진에 투입구나 단말기가 보이면 target·box_2d로 그곳을 짚고, 안 보이면 insertHint에 키오스크에서 보통 있는 위치를 짧게 쓰기.
 
 반드시 아래 JSON 하나만 출력:
 {
@@ -58,6 +72,9 @@ const GUIDE_PROMPT = ({ goal, history, langName, grid }) => `
   "direction": null,
   "isSensitive": false,
   "payment": null 또는 { "kind": "결제", "items": ["..."], "amount": "...", "recipient": "", "warning": "" },
+  "choice": null 또는 { "question": "되묻는 질문", "options": ["선택지", "..."] },
+  "insert": null 또는 "card" 또는 "cash" 또는 "pay",
+  "insertHint": "",
   "done": false
 }
 `.trim();
@@ -147,19 +164,30 @@ function normalizePayment(p) {
   };
 }
 
+function normalizeChoice(c) {
+  if (!c || typeof c !== 'object' || !c.question) return null;
+  const options = Array.isArray(c.options) ? [...new Set(c.options.map((o) => String(o).trim()).filter(Boolean))].slice(0, 6) : [];
+  return options.length >= 2 ? { question: String(c.question), options } : null;
+}
+
 function normalizeGuide(r) {
   const isSensitive = Boolean(r.isSensitive);
+  const choice = normalizeChoice(r.choice);
+  const insert = ['card', 'cash', 'pay'].includes(r.insert) ? r.insert : null;
   return {
     step: String(r.step ?? ''),
     stepIndex: Number.isFinite(Number(r.stepIndex)) ? Number(r.stepIndex) : 1,
     totalSteps: Number.isFinite(Number(r.totalSteps)) ? Number(r.totalSteps) : 4,
-    target: String(r.target ?? ''),
-    cell: toCell(r.cell),
-    box_2d: isSensitive ? null : toBox(r.box_2d),
-    instruction: String(r.instruction || '화면을 한 번 더 비춰주세요'),
+    target: choice ? '' : String(r.target ?? ''),
+    cell: choice ? '' : toCell(r.cell),
+    box_2d: isSensitive || choice ? null : toBox(r.box_2d),
+    instruction: String((choice && choice.question) || r.instruction || '화면을 한 번 더 비춰주세요'),
     direction: r.direction ?? null,
     isSensitive,
     payment: normalizePayment(r.payment),
+    choice,
+    insert,
+    insertHint: insert && r.insertHint ? String(r.insertHint) : '',
     done: Boolean(r.done),
   };
 }
@@ -267,8 +295,12 @@ export default async function handler(req, res) {
     return;
   }
 
-  const { image, goal = '', history = [], question = '', suggest = false, locate = '', grid = null, lang = 'ko', mock = false } = req.body || {};
+  const { image, goal = '', history = [], answers: rawAnswers = [], question = '', suggest = false, locate = '', grid = null, lang = 'ko', mock = false } = req.body || {};
   const provider = pickProvider();
+  const answers = (Array.isArray(rawAnswers) ? rawAnswers : [])
+    .filter((x) => x && x.q && x.a)
+    .slice(0, 10)
+    .map((x) => ({ q: String(x.q).slice(0, 80), a: String(x.a).slice(0, 80) }));
   const isLocate = Boolean(locate);
   const isAsk = Boolean(question) && !isLocate;
   const isSuggest = Boolean(suggest) && !isAsk;
@@ -279,7 +311,7 @@ export default async function handler(req, res) {
       res.status(200).json({ found: false, box_2d: null, mock: true });
       return;
     }
-    const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question) : mockAnalyze(history, goal);
+    const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question) : mockAnalyze(history, goal, answers);
     res.status(200).json({ ...base, mock: true, mockReason: mock ? 'request' : 'no-key' });
     return;
   }
@@ -297,7 +329,7 @@ export default async function handler(req, res) {
     ? SUGGEST_PROMPT({ langName })
     : isAsk
       ? ASK_PROMPT({ goal, question, langName, grid: g })
-      : GUIDE_PROMPT({ goal, history, langName, grid: g });
+      : GUIDE_PROMPT({ goal, history, answers, langName, grid: g });
 
   try {
     const text =

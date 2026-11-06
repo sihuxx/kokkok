@@ -2,7 +2,9 @@ import { useEffect, useRef } from 'react';
 
 // 화면 변화 감지: 영상을 아주 작게 줄여 이전 프레임과 밝기 차이를 비교
 // 화면이 크게 바뀐 뒤(changeThreshold) 다시 멈춰 있으면(stableMs) onStableChange 호출
+// onMotion(true): 폰이 움직이거나 화면이 바뀌는 중 / onMotion(false): 다시 멈춤
 export function useFrameChange(videoRef, onStableChange, {
+  onMotion,
   enabled = true,
   intervalMs = 250,
   changeThreshold = 18,
@@ -11,6 +13,8 @@ export function useFrameChange(videoRef, onStableChange, {
 } = {}) {
   const cbRef = useRef(onStableChange);
   cbRef.current = onStableChange;
+  const motionRef = useRef(onMotion);
+  motionRef.current = onMotion;
 
   useEffect(() => {
     if (!enabled) return undefined;
@@ -39,6 +43,7 @@ export function useFrameChange(videoRef, onStableChange, {
         const diff = sum / gray.length;
         const now = performance.now();
         if (diff > changeThreshold) {
+          if (!changed) motionRef.current?.(true);
           changed = true;
           stableSince = 0;
         } else if (changed && diff < stableThreshold) {
@@ -46,6 +51,7 @@ export function useFrameChange(videoRef, onStableChange, {
           if (now - stableSince > stableMs) {
             changed = false;
             stableSince = 0;
+            motionRef.current?.(false);
             cbRef.current?.();
           }
         }
@@ -53,6 +59,9 @@ export function useFrameChange(videoRef, onStableChange, {
       prev = gray;
     }, intervalMs);
 
-    return () => clearInterval(timer);
+    return () => {
+      clearInterval(timer);
+      if (changed) motionRef.current?.(false);
+    };
   }, [videoRef, enabled, intervalMs, changeThreshold, stableThreshold, stableMs]);
 }
