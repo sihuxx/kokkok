@@ -124,7 +124,7 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
   const ask = useCallback(
     (question) =>
       run(async (image) => {
-        const r = await askScreen({ image, goal: goalRef.current, question, lang: settings.lang, onStage: setStage, onRough: roughFor(image) });
+        const r = await askScreen({ image, goal: goalRef.current, question, history: historyRef.current, answers: answersRef.current, lang: settings.lang, onStage: setStage, onRough: roughFor(image) });
         setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed), roughBox: r.roughBox });
         setAskBox(r.box_2d);
         setStill(`data:image/jpeg;base64,${image}`);

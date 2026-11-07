@@ -4,14 +4,8 @@
 // box_2d: [ymin, xmin, ymax, xmax], 사진 크기를 0~1000으로 정규화한 좌표
 // answers: 콕콕이 되물어서 사용자가 고른 답 [{ q, a }]
 
-const CAFE_MENU = {
-  아메리카노: [181, 56, 378, 339],
-  카페라떼: [181, 358, 378, 642],
-  바닐라라떼: [181, 661, 378, 944],
-  유자차: [391, 56, 588, 339],
-  녹차라떼: [391, 358, 588, 642],
-  아이스티: [391, 661, 588, 944],
-};
+import { CAFE_MENU, findMenu, findPay, findTemp, readCafeOrder, won } from './_order.js';
+
 const CAFE_TEMP = { HOT: [286, 72, 428, 488], ICE: [286, 513, 428, 928] };
 const PAY_BOX = { 카드: [244, 72, 338, 928], 현금: [353, 72, 447, 928], 페이: [462, 72, 556, 928] };
 const PAY_TARGET = { 카드: '카드 결제', 현금: '현금 결제', 페이: '간편 결제' };
@@ -26,40 +20,54 @@ const INSERT_LINE = {
   pay: '폰 뒷면을 오른쪽 아래 카드 단말기에 대주세요',
 };
 
-function answerFor(answers, q) {
-  return answers.find((x) => x.q === q)?.a || '';
+// 되물은 질문에 대한 마지막 답 (같은 질문을 다시 물었으면 그 답들 중 마지막)
+function lastAnswer(answers, word) {
+  const xs = answers.filter((x) => x.q.includes(word));
+  return xs.length ? xs[xs.length - 1].a : '';
 }
 
-function payKind(text = '') {
-  if (/현금/.test(text)) return '현금';
-  if (/페이|간편|삼성|카카오|폰/.test(text)) return '페이';
-  if (/카드/.test(text)) return '카드';
-  return '';
-}
+// 알아듣지 못한 답이면 솔직하게 다시 묻기
+const sorry = (said, question) => `죄송해요, "${said}"는 잘 알아듣지 못했어요. ${question}`;
 
 const cafeSteps = (goal, answers) => {
-  const said = `${goal} ${answers.map((x) => x.a).join(' ')}`;
-  const menu = Object.keys(CAFE_MENU).find((m) => said.includes(m)) || (/커피/.test(goal) && /따뜻|아메리카노/.test(goal) ? '아메리카노' : '');
-  const temp = /ICE|아이스|차갑|시원/i.test(said) ? 'ICE' : /HOT|따뜻|뜨거/i.test(said) ? 'HOT' : '';
-  const pay = payKind(answerFor(answers, Q_PAY)) || payKind(goal);
-  const insert = { 카드: 'card', 현금: 'cash', 페이: 'pay' }[pay] || 'card';
+  const o = readCafeOrder(goal, answers);
+  const menuSaid = lastAnswer(answers, '음료');
+  const tempSaid = lastAnswer(answers, '따뜻한');
+  const paySaid = lastAnswer(answers, '계산');
+  const insert = { 카드: 'card', 현금: 'cash', 페이: 'pay' }[o.pay] || 'card';
+  const tempWord = o.temp === 'HOT' ? 'HOT을' : 'ICE를';
+  const q = (question, options, said, check) => {
+    const text = said && !check(said) ? sorry(said, question) : question;
+    return { target: '', box_2d: null, instruction: text, choice: { question: text, options } };
+  };
   return [
-    menu
-      ? { step: '메뉴 고르기', target: menu, box_2d: CAFE_MENU[menu], instruction: `${menu}를 눌러주세요` }
-      : { step: '메뉴 고르기', target: '', box_2d: null, instruction: Q_MENU, choice: { question: Q_MENU, options: Object.keys(CAFE_MENU) } },
-    temp
-      ? { step: '옵션 고르기', target: temp, box_2d: CAFE_TEMP[temp], instruction: `${temp === 'HOT' ? 'HOT을' : 'ICE를'} 누르고, 아래쪽 담기를 눌러주세요` }
-      : { step: '옵션 고르기', target: '', box_2d: null, instruction: Q_TEMP, choice: { question: Q_TEMP, options: ['HOT', 'ICE'] } },
+    o.menu
+      ? { step: '메뉴 고르기', target: o.menu.name, box_2d: o.menu.box, instruction: `${o.menu.pos}에 있는 ${o.menu.name}를 눌러주세요` }
+      : { step: '메뉴 고르기', ...q(Q_MENU, CAFE_MENU.slice(0, 6).map((m) => m.name), menuSaid, findMenu) },
+    o.temp
+      ? {
+          step: '옵션 고르기',
+          target: o.temp,
+          box_2d: CAFE_TEMP[o.temp],
+          instruction: o.big ? `${tempWord} 누르고, 크기는 크게를 누른 뒤 아래쪽 담기를 눌러주세요` : `${tempWord} 누르고, 아래쪽 담기를 눌러주세요`,
+        }
+      : { step: '옵션 고르기', ...q(Q_TEMP, ['HOT', 'ICE'], tempSaid, (x) => findTemp(x)) },
     {
       step: '주문 확인',
       target: '결제하기',
       box_2d: [892, 508, 967, 944],
-      instruction: '금액을 확인하고 오른쪽 아래 결제하기를 눌러주세요',
-      payment: { kind: '결제', items: [`${menu || '아메리카노'} ${temp || 'HOT'} 1잔`], amount: '4,500원', recipient: '', warning: '' },
+      instruction: '메뉴와 금액을 확인하고 오른쪽 아래 결제하기를 눌러주세요',
+      payment: {
+        kind: '결제',
+        items: [`${o.menu?.name || '아메리카노'} ${o.temp || 'HOT'}${o.big ? ' 크게' : ''} 1잔`],
+        amount: won(o.price),
+        recipient: '',
+        warning: '',
+      },
     },
-    pay
-      ? { step: '결제 방법', target: PAY_TARGET[pay], box_2d: PAY_BOX[pay], instruction: `${PAY_TARGET[pay]}를 눌러주세요` }
-      : { step: '결제 방법', target: '', box_2d: null, instruction: Q_PAY, choice: { question: Q_PAY, options: ['카드', '현금', '페이'] } },
+    o.pay
+      ? { step: '결제 방법', target: PAY_TARGET[o.pay], box_2d: PAY_BOX[o.pay], instruction: `${PAY_TARGET[o.pay]}를 눌러주세요` }
+      : { step: '결제 방법', ...q(Q_PAY, ['카드', '현금', '페이'], paySaid, findPay) },
     { step: '결제하기', target: '', box_2d: null, instruction: INSERT_LINE[insert], insert },
   ];
 };
@@ -155,40 +163,49 @@ export function mockAnalyze(history = [], goal = '', answers = []) {
   };
 }
 
-export function mockAsk(question = '') {
-  if (/카드/.test(question)) {
-    return {
-      answer: '카드는 보통 키오스크 화면 아래쪽 카드 투입구에 꽂아요. 금색 칩이 앞쪽으로 가게 넣어주세요',
-      target: '',
-      box_2d: null,
-    };
-  }
-  if (/현금|돈|지폐/.test(question)) {
-    return { answer: '현금은 보통 화면 오른쪽 지폐 투입구에 넣어요. 거스름돈은 아래 반환구에서 챙겨주세요', target: '', box_2d: null };
-  }
-  return {
-    answer: '체험 모드라 예시로 답해드려요. 지금은 화면에 동그라미로 표시된 버튼을 누르시면 돼요',
-    target: '',
-    box_2d: null,
-  };
-}
+// 체험 모드에서 말로 물어보기: 지금 몇 번째 화면인지(history) 보고 답함
+// 정해진 질문 밖이면 지어내지 않고 솔직하게 말함
+const CANCEL_BOX = {
+  cafe: [[892, 495, 967, 712], [892, 628, 967, 778], [892, 56, 967, 492], [892, 56, 967, 944], [892, 795, 967, 944]],
+  hospital: [null, null, [892, 56, 967, 492], [892, 795, 967, 944]],
+};
 
-// "잘못 눌렀어요" 체험용: 화면마다 버튼이 달라서 위치 표시는 하지 않음
-export function mockRecover() {
-  return {
-    step: '되돌아가기',
-    stepIndex: 1,
-    totalSteps: 5,
-    target: '',
-    box_2d: null,
-    instruction: '괜찮아요. 화면에 있는 이전, 취소, X 버튼 중 하나를 눌러주세요',
-    direction: null,
-    isSensitive: false,
-    payment: null,
-    choice: null,
-    insert: null,
-    done: false,
-  };
+export function mockAsk(question = '', goal = '', history = [], answers = []) {
+  const q = question.replace(/\s+/g, '');
+  const kind = pickScenario(goal) === SCENARIOS.hospital ? 'hospital' : pickScenario(goal) === SCENARIOS.cafe ? 'cafe' : 'other';
+  const index = history.length;
+  const reply = (answer, target = '', box_2d = null) => ({ answer, target, box_2d });
+
+  if (/카드/.test(q) && /어디|넣|꽂/.test(q)) {
+    return reply('카드는 보통 키오스크 화면 아래쪽 카드 투입구에 꽂아요. 금색 칩이 앞쪽으로 가게 넣어주세요');
+  }
+  if (/현금|지폐|돈/.test(q) && /어디|넣/.test(q)) {
+    return reply('현금은 보통 화면 오른쪽 지폐 투입구에 넣어요. 거스름돈은 아래 반환구에서 챙겨주세요');
+  }
+  if (/페이|폰|휴대폰/.test(q)) {
+    return reply('삼성페이나 카카오페이를 켜고, 폰 뒷면을 오른쪽 아래 카드 단말기에 대주세요');
+  }
+  if (/취소|잘못|돌아가|이전|처음으로/.test(q)) {
+    const box = CANCEL_BOX[kind]?.[index] || null;
+    return reply(box ? '화면 아래쪽 취소(또는 이전) 버튼을 누르면 돼요' : '화면에 있는 이전, 취소, X 버튼 중 하나를 누르면 돼요', box ? '취소' : '', box);
+  }
+  if (kind === 'cafe') {
+    const asked = findMenu(question);
+    if (asked && /얼마|가격|값/.test(q)) return reply(`${asked.name}는 ${won(asked.price)}이에요`, asked.name, index === 0 ? asked.box : null);
+    if (asked && /어디|있|찾/.test(q)) {
+      return index === 0
+        ? reply(`${asked.name}는 ${asked.pos}에 있어요`, asked.name, asked.box)
+        : reply(`${asked.name}는 메뉴 화면에 있어요. 처음 화면으로 돌아가면 ${asked.pos}에서 찾을 수 있어요`);
+    }
+    if (/얼마|가격|금액/.test(q)) return reply(`지금 주문은 ${won(readCafeOrder(goal, answers).price)}이에요`);
+  }
+  if (kind === 'hospital' && /얼마|금액|진료비/.test(q)) return reply('이번 진료비는 12,300원이에요');
+  // "어디 눌러요?", "이제 뭐 해요?"처럼 누를 곳을 묻는 말만 ("화장실 어디예요?"는 제외)
+  if (/눌|뭐해|뭘해|뭐하|어떻게해|어떻게하|다음|모르겠/.test(q)) {
+    const now = mockAnalyze(history, goal, answers);
+    return reply(now.choice ? now.choice.question : now.instruction, now.target || '', now.box_2d || null);
+  }
+  return reply('연습 모드라 정해진 질문에만 답할 수 있어요. 가격, 어디를 누를지, 취소 방법, 카드·현금 넣는 곳을 물어봐 주세요');
 }
 
 export function mockSuggest() {

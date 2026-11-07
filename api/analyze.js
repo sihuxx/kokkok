@@ -435,7 +435,7 @@ export default async function handler(req, res) {
       res.status(200).json({ found: false, box_2d: null, mock: true });
       return;
     }
-    const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question) : isRecover ? mockRecover() : mockAnalyze(history, goal, answers);
+    const base = isSuggest ? mockSuggest() : isAsk ? mockAsk(question, goal, history, answers) : isRecover ? mockRecover() : mockAnalyze(history, goal, answers);
     res.status(200).json({ ...base, mock: true, mockReason: mock ? 'request' : 'no-key' });
     return;
   }

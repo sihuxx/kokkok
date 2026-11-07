@@ -3,6 +3,8 @@ import { analyzeScreen, askScreen, suggestScreen } from '../lib/api.js';
 import { speak, speakUi } from '../lib/speech.js';
 import { useSettings } from '../lib/settings.jsx';
 import { fileToJpeg } from '../lib/image.js';
+import { drawPracticeScreen } from '../lib/practiceScreens.js';
+import { readCafeOrder } from '../../api/_order.js';
 import { boxToRectOnImage } from '../lib/geometry.js';
 import { PhotoIcon } from '../components/Icons.jsx';
 import PaymentCard from '../components/PaymentCard.jsx';
@@ -24,7 +26,7 @@ export const SAMPLES = [
     id: 'cafe',
     label: '카페 주문',
     goal: '카페에서 음료 주문하기',
-    match: /카페|커피|음료|라떼|주문/,
+    match: /카페|커피|음료|라떼|라테|아메|아아|뜨아|유자|녹차|아이스티|에이드|초코|카푸치노/,
     files: ['cafe-1', 'cafe-2', 'cafe-3', 'cafe-4', 'cafe-5'],
   },
   {
@@ -36,7 +38,10 @@ export const SAMPLES = [
   },
 ];
 
-async function loadSample(name) {
+// 카페 연습은 말한 주문(메뉴·온도·크기)에 맞게 화면 글자를 바꿔서 보여줌
+async function loadSample(name, order) {
+  const drawn = order ? await drawPracticeScreen(name, order).catch(() => null) : null;
+  if (drawn) return fileToJpeg(drawn);
   const res = await fetch(`/samples/${name}.jpg`);
   if (!res.ok) throw new Error('예시 사진을 불러오지 못했어요');
   return fileToJpeg(await res.blob());
@@ -200,7 +205,8 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
       } else {
         recordStep();
       }
-      const p = await loadSample(set.files[index]);
+      const order = set.id === 'cafe' ? readCafeOrder(goalRef.current, answersRef.current) : null;
+      const p = await loadSample(set.files[index], order);
       setSample({ set, index });
       showPhoto(p);
     } catch (e) {
@@ -226,7 +232,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
     (question) => {
       if (!photo) return;
       run(async () => {
-        const r = await askScreen({ image: photo.base64, goal: goalRef.current, question, lang: settings.lang, onStage: setStage, onRough: setRough, mock });
+        const r = await askScreen({ image: photo.base64, goal: goalRef.current, question, history: historyRef.current, answers: answersRef.current, lang: settings.lang, onStage: setStage, onRough: setRough, mock });
         setAnswer({ question, answer: r.answer, target: r.target, locateFailed: Boolean(r.locateFailed), roughBox: r.roughBox });
         setAskBox(r.box_2d);
         speak(r.answer);

@@ -129,9 +129,9 @@ export async function analyzeScreen({ image, goal, history, answers = [], lang, 
 }
 
 // 지금 화면을 보며 사용자의 질문에 답 받기
-export async function askScreen({ image, goal, question, lang, onStage, onRough, mock = false }) {
+export async function askScreen({ image, goal, question, history = [], answers = [], lang, onStage, onRough, mock = false }) {
   onStage?.('read');
-  if (isMockMode || mock) return post({ image, goal, question, lang, mock });
+  if (isMockMode || mock) return post({ image, goal, question, history, answers, lang, mock });
   const g = await withGrid(image);
   const r = await post({ image: g?.base64 || image, grid: g && { cols: g.cols, rows: g.rows }, goal, question, lang });
   return g ? refineBox(r, image, g, onStage, onRough) : r;

@@ -23,8 +23,8 @@ const EXAMPLES = [
 
 // 예시로 체험해보기: 키오스크가 없어도 예시 화면으로 처음부터 끝까지
 const DEMOS = [
-  { id: 'cafe', label: '카페 주문', goal: '카페에서 음료 주문하기', pages: 5 },
-  { id: 'hosp', label: '병원 수납', goal: '병원에서 진료비 수납하기', pages: 4 },
+  { id: 'cafe', label: '카페 주문', goal: '카페에서 음료 주문하기', pages: 5, match: /카페|커피|음료|라떼|라테|아메|아아|뜨아|유자|녹차|아이스티|에이드|초코|카푸치노/ },
+  { id: 'hosp', label: '병원 수납', goal: '병원에서 진료비 수납하기', pages: 4, match: /병원|수납|진료/ },
 ];
 
 // 홈: 왼쪽(폰은 위) 하고 싶은 일 말하기, 오른쪽(폰은 아래) 시작 버튼
@@ -172,7 +172,7 @@ export default function HomeScreen({ onStart, onSettings, onDemo }) {
             <p className="home-demo-sub">뒷사람 눈치 볼 필요 없이, 예시 화면으로 처음부터 끝까지</p>
             <div className="demo-cards">
               {DEMOS.map((d) => (
-                <button key={d.id} type="button" className="demo-card" onClick={() => onDemo(d.id, d.goal)}>
+                <button key={d.id} type="button" className="demo-card" onClick={() => onDemo(d.id, goal && d.match.test(goal) ? goal : d.goal)}>
                   <img src={`/samples/${d.id}-1.jpg`} alt="" />
                   <span className="demo-card-text">
                     <b>{d.label} 연습</b>
