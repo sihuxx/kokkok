@@ -303,22 +303,6 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
           </div>
 
           <div className="photo-aside">
-            <section className="samples" aria-labelledby="samples-title">
-              <h2 className="tips-title" id="samples-title">
-                미리 연습하기
-              </h2>
-              <div className="sample-list">
-                {SAMPLES.map((s) => (
-                  <button key={s.id} type="button" className="sample-btn" onClick={() => startSample(s)}>
-                    <img src={`/samples/${s.files[0]}.jpg`} alt="" />
-                    <span>
-                      <b>{s.label} 연습</b>
-                      화면 {s.files.length}장 · 약 2분
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
             <aside className="tips">
               <h2 className="tips-title">이렇게 찍으면 더 정확해요</h2>
               <ol>
