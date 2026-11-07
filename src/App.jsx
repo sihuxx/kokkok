@@ -8,6 +8,7 @@ import DoneScreen from './screens/DoneScreen.jsx';
 import { isMockMode } from './lib/api.js';
 import { stopSpeaking } from './lib/speech.js';
 import { useSettings } from './lib/settings.jsx';
+import { addRecord, readRecord } from './lib/record.js';
 
 // 홈 화면에 설치한 앱(PWA)으로 열면 소개 화면을 건너뛰고 바로 홈
 const isInstalledApp =
@@ -21,7 +22,8 @@ export default function App() {
   const { settings } = useSettings();
   const [screen, setScreen] = useState(isInstalledApp ? 'home' : 'landing');
   const [goal, setGoal] = useState('');
-  const [demo, setDemo] = useState(''); // 체험 중인 예시 ('cafe' | 'hosp')
+  const [demo, setDemo] = useState(''); // 연습 중인 예시 ('cafe' | 'hosp')
+  const [doneInfo, setDoneInfo] = useState({ practice: false, record: readRecord() });
 
   const goHome = () => {
     stopSpeaking();
@@ -43,15 +45,29 @@ export default function App() {
     setScreen('photo');
   }, []);
 
+  // 끝까지 해냈을 때: 기록 남기기 (예시 연습·체험 모드는 연습 횟수로)
+  const finish = () => {
+    const practice = Boolean(demo) || isMockMode;
+    setDoneInfo({ practice, record: addRecord({ practice }) });
+    setScreen('done');
+  };
+
   return (
     <div className="app" style={{ '--fs': settings.fontScale }}>
-      {(isMockMode || (screen === 'photo' && demo)) && <div className="mock-badge">체험 모드</div>}
+      {(isMockMode || (screen === 'photo' && demo)) && <div className="mock-badge">{demo ? '연습 모드' : '체험 모드'}</div>}
       {screen === 'landing' && <LandingScreen onStart={() => setScreen('home')} />}
       {screen === 'home' && <HomeScreen onSettings={() => setScreen('settings')} onStart={start} onDemo={startDemo} />}
       {screen === 'settings' && <SettingsScreen onBack={() => setScreen('home')} onAbout={() => setScreen('landing')} />}
-      {screen === 'guide' && <GuideScreen goal={goal} onDone={() => setScreen('done')} onHome={goHome} />}
-      {screen === 'photo' && <PhotoScreen key={demo || 'photo'} goal={goal} demo={demo} onDone={() => setScreen('done')} onHome={goHome} />}
-      {screen === 'done' && <DoneScreen onHome={goHome} />}
+      {screen === 'guide' && <GuideScreen goal={goal} onDone={finish} onHome={goHome} />}
+      {screen === 'photo' && <PhotoScreen key={demo || 'photo'} goal={goal} demo={demo} onDone={finish} onHome={goHome} />}
+      {screen === 'done' && (
+        <DoneScreen
+          onHome={goHome}
+          practice={doneInfo.practice}
+          record={doneInfo.record}
+          onRealTry={() => start('camera', goal)}
+        />
+      )}
     </div>
   );
 }

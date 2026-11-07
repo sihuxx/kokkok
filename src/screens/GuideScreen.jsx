@@ -4,7 +4,7 @@ import { useFrameChange } from '../lib/frameChange.js';
 import { analyzeScreen, askScreen, suggestScreen } from '../lib/api.js';
 import { speak, speakUi } from '../lib/speech.js';
 import { useSettings } from '../lib/settings.jsx';
-import { boxToRect } from '../lib/geometry.js';
+import { boxToRect, boxToRectOnStill } from '../lib/geometry.js';
 import { ArrowIcon } from '../components/Icons.jsx';
 import PaymentCard from '../components/PaymentCard.jsx';
 import InsertGuide from '../components/InsertGuide.jsx';
@@ -21,6 +21,7 @@ const RETRY = '괜찮아요, 화면을 한 번 더 비춰주세요';
 export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) {
   const { settings } = useSettings();
   const videoRef = useRef(null);
+  const stillRef = useRef(null); // 멈춰서 보여주는 화면
   const camera = useCamera(videoRef);
   const [goal, setGoal] = useState(initialGoal);
   const [answers, setAnswers] = useState([]);
@@ -189,18 +190,31 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     onMotion: setMoving,
   });
 
+  // 표시 위치 다시 계산: 창 크기뿐 아니라 카메라 칸 크기가 바뀔 때마다
+  // (폰에서는 아래 자막이 길어지면 카메라 칸이 줄어들어서, 이걸 안 하면 표시가 어긋남)
   useEffect(() => {
-    const onResize = () => setTick((n) => n + 1);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    const bump = () => setTick((n) => n + 1);
+    const video = videoRef.current;
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(bump) : null;
+    if (ro && video) ro.observe(video);
+    window.addEventListener('resize', bump);
+    video?.addEventListener('resize', bump); // 카메라 해상도가 바뀔 때
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener('resize', bump);
+      video?.removeEventListener('resize', bump);
+    };
   }, []);
+
+  // 멈춘 화면 위에 그릴 때는 그 사진 크기로, 아직 사진이 준비 전이면 영상 크기로 계산
+  const toRect = (b) => (stillRef.current?.naturalWidth ? boxToRectOnStill(b, stillRef.current) : boxToRect(b, videoRef.current));
 
   // 물어본 답을 보는 중에는 답과 관련된 곳만 표시 (못 찾았으면 이전 표시를 남기지 않음)
   const box = answer ? askBox : result?.box_2d;
-  const rect = box && !busy && !result?.isSensitive && !moving ? boxToRect(box, videoRef.current) : null;
+  const rect = box && !busy && !result?.isSensitive && !moving ? toRect(box) : null;
   // 대략 위치: 찾는 중이면 방금 받은 것, 다 찾았는데 정확한 자리를 못 찾았으면 결과에 남은 것
   const roughBox = busy ? rough : answer ? answer.roughBox : result?.roughBox;
-  const roughRect = !rect && roughBox && !moving ? boxToRect(roughBox, videoRef.current) : null;
+  const roughRect = !rect && roughBox && !moving ? toRect(roughBox) : null;
   const showStill = Boolean((rect || roughRect) && still);
   const showDirection = result && !result.target && result.direction && !answer;
 
@@ -218,7 +232,16 @@ export default function GuideScreen({ goal: initialGoal = '', onDone, onHome }) 
     <main className="screen guide">
       <div className="camera">
         <video ref={videoRef} className="camera-video" playsInline muted autoPlay />
-        {showStill && <img className="camera-still" src={still} alt="" aria-hidden="true" />}
+        {still && (
+          <img
+            ref={stillRef}
+            className={`camera-still ${showStill ? 'is-on' : ''}`}
+            src={still}
+            alt=""
+            aria-hidden="true"
+            onLoad={() => setTick((n) => n + 1)}
+          />
+        )}
 
         <button type="button" className="back-btn back-btn--float" onClick={onHome}>
           ← 홈

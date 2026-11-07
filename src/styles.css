@@ -29,6 +29,8 @@ body {
   font-size: 22px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  word-break: keep-all; /* 한국어 단어가 중간에서 줄바뀜되지 않게 ("없다/면" 방지) */
+  overflow-wrap: break-word;
 }
 button { font-family: inherit; cursor: pointer; }
 button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outline-offset: 3px; }
@@ -94,43 +96,63 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .type-form { width: 100%; display: flex; flex-direction: column; gap: 12px; }
 
 /* 홈 (한 화면 대화형): 처음엔 큰 마이크, 정하면 말풍선 + 큰 비추기 버튼 */
-.home-ask { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.home-ask { display: flex; flex-direction: column; align-items: center; gap: 20px; padding-top: 8px; }
 .home-talk, .home-said { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; animation: fadeUpSm 0.35s ease; }
 .said-bubble {
   margin: 0; max-width: 100%; background: var(--main); color: #fff; border-radius: 26px 26px 8px 26px; padding: 16px 24px;
   font-family: var(--font-display); font-size: calc(26px * var(--fs)); line-height: 1.35; text-align: center; animation: pop 0.4s ease;
 }
-.home-next { margin-top: auto; }
-.home-quick { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 18px; }
-.quick-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.quick-pill {
-  min-height: 52px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--ink);
-  font-size: calc(18px * var(--fs)); font-weight: 700;
-}
-.quick-pill:hover { border-color: var(--main); color: var(--main-press); }
-.quick-pill--more { border-style: dashed; color: var(--ink-sub); }
-.link-btn--left { align-self: flex-start; padding-left: 0; }
-/* 홈: 작은 예시 버튼 (말하기 어려울 때) */
-.example-line { margin: 6px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.example-line { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 4px; }
+.example-label { font-size: calc(16px * var(--fs)); font-weight: 700; color: var(--ink-sub); }
+.example-list { display: grid; grid-template-columns: repeat(2, minmax(0, 150px)); justify-content: center; gap: 8px; }
 .example-btn {
-  min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--main); background: #fff;
-  color: var(--main-press); font-size: calc(16px * var(--fs)); font-weight: 700;
+  min-height: 48px; padding: 0 18px; border-radius: 999px; border: 2px solid var(--line); background: #fff; color: var(--main-press);
+  font-size: calc(18px * var(--fs)); font-weight: 700; white-space: nowrap;
 }
-.example-btn:hover { background: var(--main); color: #fff; }
+.example-btn:hover { border-color: var(--main); }
 
-/* 홈: 시작 버튼 */
+.home-next { display: flex; flex-direction: column; gap: 22px; margin-top: 8px; }
+.home-go { display: flex; flex-direction: column; align-items: stretch; gap: 10px; animation: fadeUpSm 0.4s ease; }
+.go-lead { margin: 0; font-size: calc(18px * var(--fs)); font-weight: 700; color: var(--ink-sub); text-align: center; }
+.go-btn {
+  display: flex; align-items: center; gap: 16px; min-height: 96px; padding: 16px 20px; text-align: left;
+  border: 0; border-radius: 24px; background: var(--main); color: #fff; box-shadow: 0 10px 24px rgba(200, 64, 46, 0.25);
+}
+.go-btn:active { background: var(--main-press); transform: scale(0.98); }
 .go-btn.go-btn--sub { background: #fff; color: var(--ink); border: 2px solid var(--line); box-shadow: none; }
+.go-btn.go-btn--sub:hover { border-color: var(--main); }
 .go-btn.go-btn--sub:active { background: var(--soft); }
 .go-btn.go-btn--sub .go-icon { background: var(--soft); color: var(--main); }
-.go-btn.go-btn--sub .go-text span { color: var(--ink-sub); }
+.go-btn.go-btn--sub .go-text span { color: var(--ink-sub); opacity: 1; }
+.go-icon { flex: none; width: 60px; height: 60px; border-radius: 18px; background: rgba(255, 255, 255, 0.18); display: grid; place-items: center; }
+.go-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.go-text b { font-family: var(--font-display); font-weight: 400; font-size: calc(27px * var(--fs)); line-height: 1.25; }
+.go-text span { font-size: calc(16px * var(--fs)); line-height: 1.4; opacity: 0.9; }
+
+/* 혼자 해낸 기록 */
+.record-chip { margin-left: auto; margin-right: 10px; font-size: calc(14px * var(--fs)); font-weight: 700; color: var(--main-press); background: var(--soft); border-radius: 999px; padding: 6px 12px; }
+.record-card { display: flex; flex-direction: column; align-items: center; gap: 6px; background: var(--soft); border-radius: var(--radius-card); padding: 16px 28px; animation: fadeUpSm 0.4s ease 0.3s both; }
+.record-label { font-size: calc(16px * var(--fs)); font-weight: 700; color: var(--ink-sub); }
+.record-num { font-family: var(--font-display); font-weight: 400; font-size: calc(40px * var(--fs)); color: var(--main); line-height: 1.1; }
+.record-dots { display: flex; gap: 6px; }
+.record-dots span { width: 12px; height: 12px; border-radius: 50%; background: var(--main); }
+
+/* 홈: 예시 화면 체험 카드 */
+.home-demo { display: flex; flex-direction: column; gap: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+.home-demo-sub { margin: -6px 0 0; font-size: calc(15px * var(--fs)); color: var(--ink-sub); text-align: center; }
+.home-demo-title { margin: 0; font-size: calc(18px * var(--fs)); font-weight: 800; color: var(--ink); text-align: center; text-wrap: balance; }
+.demo-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.demo-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 8px; text-align: left;
+  border: 2px solid var(--line); border-radius: 18px; background: var(--soft); color: var(--ink);
+}
+.demo-card:hover { border-color: var(--main); }
+.demo-card img { width: 100%; height: 104px; object-fit: cover; object-position: top; border-radius: 12px; display: block; }
+.demo-card-text { display: flex; flex-direction: column; gap: 2px; padding: 0 6px 4px; }
+.demo-card-text b { font-family: var(--font-display); font-weight: 400; font-size: calc(21px * var(--fs)); line-height: 1.2; }
+.demo-card-text span { font-size: calc(15px * var(--fs)); color: var(--ink-sub); }
 
 /* 홈: 예시로 체험해보기 (작게) */
-.demo-line { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; gap: 8px; }
-.demo-link {
-  flex: 1; min-height: 46px; padding: 0 12px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff;
-  color: var(--ink-sub); font-size: calc(16px * var(--fs)); font-weight: 700;
-}
-.demo-link:hover { border-color: var(--main); color: var(--main-press); }
 
 .home-go { display: flex; flex-direction: column; align-items: stretch; gap: 8px; animation: fadeUpSm 0.4s ease; }
 .go-btn {
@@ -173,7 +195,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .camera { position: relative; flex: 1 1 auto; width: 100%; min-height: 0; background: var(--camera-bg); overflow: hidden; }
 .camera-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* 분석한 순간의 화면을 멈춰서 보여줌 → 표시가 그 위에 정확히 맞음 */
-.camera-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; animation: fadeIn 0.2s ease; }
+.camera-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; visibility: hidden; }
+.camera-still.is-on { visibility: visible; animation: fadeIn 0.2s ease; }
 @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 .still-chip {
   position: absolute; z-index: 3; left: 50%; bottom: 14px; transform: translateX(-50%); white-space: nowrap;
@@ -587,23 +610,36 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
   .onboard-art .ob-way:not(.ob-way--main) { border-color: #fff; }
 
   /* 홈: 왼쪽 질문·마이크(또는 말풍선), 오른쪽 패널(지름길 → 정한 뒤엔 비추기 버튼) */
+  /* 홈: 왼쪽(말하기)과 오른쪽(시작 버튼 + 예시 체험)을 같은 높이로, 화면 세로 가운데에 */
   .home {
-    display: grid; grid-template-columns: minmax(0, 1fr) 460px; column-gap: 72px;
-    align-content: center; align-items: center; max-width: 1100px; margin: 0 auto; width: 100%;
+    display: grid; grid-template-columns: minmax(0, 1fr) 480px; column-gap: 72px; align-items: center;
+    align-content: center; max-width: 1140px; margin: 0 auto; width: 100%; min-height: 100%;
+    padding-top: 104px; padding-bottom: 32px;
   }
   .home-top { position: absolute; top: 32px; left: 56px; right: 56px; }
-  .home-title { font-size: calc(48px * var(--fs)); }
-  .home .mic { width: 156px; height: 156px; }
+  .home-ask { padding-top: 0; gap: 24px; }
+  .example-list { display: flex; flex-wrap: nowrap; }
+  .home-title { font-size: calc(46px * var(--fs)); line-height: 1.3; }
+  .home .mic { width: 150px; height: 150px; }
   .home .type-form { max-width: 420px; }
-  .home-next { margin-top: 0; background: #fff; border: 2px solid var(--line); border-radius: 28px; padding: 32px; }
-  .go-btn.go-btn--sub { min-height: 100px; }
+  .home-next { margin-top: 0; background: #fff; border: 2px solid var(--line); border-radius: 28px; padding: 28px; gap: 22px; }
+  .go-lead { text-align: left; }
+  .go-btn { min-height: 112px; padding: 18px 22px; }
+  .go-btn.go-btn--sub { min-height: 96px; }
+  .go-text b { font-size: calc(30px * var(--fs)); }
   .go-btn.go-btn--sub .go-text b { font-size: calc(26px * var(--fs)); }
-  .home-quick { border-top: 0; padding-top: 0; gap: 14px; }
-  .home .label { font-size: calc(19px * var(--fs)); }
-  .quick-pill { min-height: 60px; font-size: calc(20px * var(--fs)); padding: 0 22px; }
-  .go-btn { min-height: 120px; }
-  .go-text b { font-size: calc(32px * var(--fs)); }
   .go-text span { font-size: calc(17px * var(--fs)); }
+  .home-demo-title, .home-demo-sub { text-align: left; }
+  .demo-card img { height: 96px; }
+  /* 낮은 화면(노트북)에서도 한 화면에 */
+  @media (max-height: 760px) {
+    .home { padding-top: 88px; padding-bottom: 20px; }
+    .home .mic { width: 124px; height: 124px; }
+    .home-ask { gap: 16px; }
+    .go-btn { min-height: 96px; }
+    .go-btn.go-btn--sub { min-height: 84px; }
+    .demo-card img { height: 80px; }
+  }
 
   .mode-card { flex-direction: column; align-items: flex-start; justify-content: space-between; min-height: 240px; padding: 28px; gap: 24px; }
   .mode-card:hover { border-color: var(--main); transform: translateY(-4px); transition: transform 0.2s ease, border-color 0.2s ease; }

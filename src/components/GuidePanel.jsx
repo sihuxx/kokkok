@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import AskButton from './AskButton.jsx';
 
 // 기다리는 동안 보여줄 문구
@@ -5,7 +6,20 @@ const STAGE_TEXT = {
   read: '화면을 읽고 있어요…',
   locate: '누를 곳을 정확히 찾고 있어요…',
   rough: '대략 이쯤이에요. 정확한 곳을 찾고 있어요…',
+  slow: '인터넷이 느린 것 같아요. 조금만 기다려주세요…',
 };
+
+// 8초 넘게 기다리면 "느린 것 같아요" 안내
+function useSlow(busy) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return undefined;
+    const t = setTimeout(() => setSlow(true), 8000);
+    return () => clearTimeout(t);
+  }, [busy]);
+  return slow;
+}
 
 // 정확한 자리를 못 찾았을 때 안내 (대략 위치가 있으면 "이 근처")
 const nearLine = (target, rough) =>
@@ -29,6 +43,7 @@ const NOT_FOUND_TIPS = {
 export default function GuidePanel({
   caption, result, answer, goal, answers = [], busy, stage, rough = false, onReplay, onAsk, onChoose, actions, picker, notice, mockReason, extra,
 }) {
+  const slow = useSlow(busy);
   const choice = !answer && result?.choice;
   return (
     <section className={`caption ${result?.isSensitive ? 'caption--safe' : ''}`} aria-live="polite">
@@ -86,7 +101,7 @@ export default function GuidePanel({
           {busy && stage && (
             <p className="caption-sub busy-line">
               <span className="busy-dot" aria-hidden="true" />
-              {STAGE_TEXT[stage === 'locate' && rough ? 'rough' : stage]}
+              {STAGE_TEXT[slow ? 'slow' : stage === 'locate' && rough ? 'rough' : stage]}
             </p>
           )}
           {result?.locateFailed && !answer && !busy && <p className="caption-sub caption-warn">{nearLine(result.target, result.roughBox)}</p>}

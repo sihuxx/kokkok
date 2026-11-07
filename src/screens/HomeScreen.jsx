@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { speechSupported, speakUi, useSpeechRecognition } from '../lib/speech.js';
 import { langInfo, useSettings } from '../lib/settings.jsx';
 import { GearIcon, MicIcon, PhotoIcon } from '../components/Icons.jsx';
+import { readRecord } from '../lib/record.js';
 
 function CameraIcon({ size = 30 }) {
   return (
@@ -22,8 +23,8 @@ const EXAMPLES = [
 
 // 예시로 체험해보기: 키오스크가 없어도 예시 화면으로 처음부터 끝까지
 const DEMOS = [
-  { id: 'cafe', label: '카페 주문', goal: '카페에서 음료 주문하기' },
-  { id: 'hosp', label: '병원 수납', goal: '병원에서 진료비 수납하기' },
+  { id: 'cafe', label: '카페 주문', goal: '카페에서 음료 주문하기', pages: 5 },
+  { id: 'hosp', label: '병원 수납', goal: '병원에서 진료비 수납하기', pages: 4 },
 ];
 
 // 홈: 왼쪽(폰은 위) 하고 싶은 일 말하기, 오른쪽(폰은 아래) 시작 버튼
@@ -36,6 +37,7 @@ export default function HomeScreen({ onStart, onSettings, onDemo }) {
   const [goal, setGoal] = useState('');
   const [typing, setTyping] = useState(!speechSupported);
   const [typed, setTyped] = useState('');
+  const [record] = useState(readRecord);
 
   const pick = (text) => {
     setGoal(text);
@@ -62,6 +64,7 @@ export default function HomeScreen({ onStart, onSettings, onDemo }) {
           <span className="brand-mark" aria-hidden="true" />
           콕콕
         </span>
+        {record.done > 0 && <span className="record-chip">콕콕과 함께 {record.done}번 해냈어요</span>}
         <button type="button" className="pill-btn" onClick={onSettings}>
           <GearIcon size={20} />
           설정
@@ -126,14 +129,16 @@ export default function HomeScreen({ onStart, onSettings, onDemo }) {
                 글자로 입력하기
               </button>
             )}
-            <p className="example-line">
-              <span>예시</span>
-              {EXAMPLES.map((x) => (
-                <button key={x.label} type="button" className="example-btn" onClick={() => pick(x.goal)}>
-                  {x.label}
-                </button>
-              ))}
-            </p>
+            <div className="example-line">
+              <span className="example-label">이렇게 말해도 돼요</span>
+              <div className="example-list">
+                {EXAMPLES.map((x) => (
+                  <button key={x.label} type="button" className="example-btn" onClick={() => pick(x.goal)}>
+                    {x.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </section>
@@ -156,18 +161,23 @@ export default function HomeScreen({ onStart, onSettings, onDemo }) {
             </span>
             <span className="go-text">
               <b>사진으로 시작하기</b>
-              <span>찍어둔 사진이나 캡처를 올려주세요</span>
+              <span>사진이나 화면 캡처를 올려주세요</span>
             </span>
           </button>
         </div>
 
         {onDemo && (
-          <div className="demo-line">
-            <span>키오스크가 없다면</span>
-            <div className="demo-links">
+          <div className="home-demo">
+            <h2 className="home-demo-title">줄 서기 전에 미리 연습해보세요</h2>
+            <p className="home-demo-sub">뒷사람 눈치 볼 필요 없이, 예시 화면으로 처음부터 끝까지</p>
+            <div className="demo-cards">
               {DEMOS.map((d) => (
-                <button key={d.id} type="button" className="demo-link" onClick={() => onDemo(d.id, d.goal)}>
-                  {d.label} 체험
+                <button key={d.id} type="button" className="demo-card" onClick={() => onDemo(d.id, d.goal)}>
+                  <img src={`/samples/${d.id}-1.jpg`} alt="" />
+                  <span className="demo-card-text">
+                    <b>{d.label} 연습</b>
+                    <span>화면 {d.pages}장 · 약 2분</span>
+                  </span>
                 </button>
               ))}
             </div>

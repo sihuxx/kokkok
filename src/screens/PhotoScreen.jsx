@@ -299,15 +299,15 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
           <div className="photo-aside">
             <section className="samples" aria-labelledby="samples-title">
               <h2 className="tips-title" id="samples-title">
-                예시 화면으로 체험하기
+                미리 연습하기
               </h2>
               <div className="sample-list">
                 {SAMPLES.map((s) => (
                   <button key={s.id} type="button" className="sample-btn" onClick={() => startSample(s)}>
                     <img src={`/samples/${s.files[0]}.jpg`} alt="" />
                     <span>
-                      <b>{s.label}</b>
-                      화면 {s.files.length}장으로 끝까지
+                      <b>{s.label} 연습</b>
+                      화면 {s.files.length}장 · 약 2분
                     </span>
                   </button>
                 ))}
@@ -334,7 +334,7 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
           <div className="photo-side">
             {sample && (
               <span className="sample-badge">
-                예시 화면 {sample.index + 1} / {sample.set.files.length} · {sample.set.label}
+                연습 화면 {sample.index + 1} / {sample.set.files.length} · {sample.set.label}
               </span>
             )}
             {goal && result && <StepCard result={result} inline />}
@@ -373,6 +373,16 @@ export default function PhotoScreen({ goal: initialGoal = '', demo = '', onDone,
                   </>
                 ) : (
                   <>
+                    {error && (
+                      <button
+                        type="button"
+                        className="btn btn-primary btn-sm"
+                        onClick={() => (goalRef.current ? analyzePhoto(photo) : suggestPhoto(photo))}
+                        disabled={busy}
+                      >
+                        같은 사진으로 다시
+                      </button>
+                    )}
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => pick('next')} disabled={busy}>
                       다음 화면 올리기
                     </button>

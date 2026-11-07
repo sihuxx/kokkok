@@ -4,12 +4,32 @@ import { addGrid, boxFromRegion, cellCenter, cellsToBox, cropImage, regionAround
 export const isMockMode =
   typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('mock');
 
+// 인터넷이 느리거나 끊겼을 때 무한정 기다리지 않게
+const TIMEOUT_MS = 25000;
+
 async function post(body) {
-  const res = await fetch('/api/analyze', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ...body, mock: Boolean(body.mock) || isMockMode }),
-  });
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw Object.assign(new Error('인터넷이 연결되어 있지 않아요. 와이파이나 데이터를 확인해주세요'), { code: 'offline' });
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, mock: Boolean(body.mock) || isMockMode }),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    const timeout = e?.name === 'AbortError';
+    throw Object.assign(
+      new Error(timeout ? '인터넷이 느려서 답을 받지 못했어요. 다시 해볼까요?' : '서버에 연결하지 못했어요. 인터넷을 확인해주세요'),
+      { code: timeout ? 'timeout' : 'network' },
+    );
+  } finally {
+    clearTimeout(timer);
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `서버에 연결하지 못했어요 (${res.status})`);

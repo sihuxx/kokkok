@@ -25,6 +25,13 @@ export function boxToRect(box, video) {
   return mapBox(box, video.videoWidth, video.videoHeight, video.clientWidth, video.clientHeight, 'cover');
 }
 
+// 멈춰서 보여주는 화면(img, object-fit: cover) 위 위치
+// 실시간 영상 크기가 아니라 "분석한 그 사진" 크기로 계산해야, 폰을 돌리거나 해상도가 바뀌어도 어긋나지 않음
+export function boxToRectOnStill(box, img) {
+  if (!img || !img.naturalWidth) return null;
+  return mapBox(box, img.naturalWidth, img.naturalHeight, img.clientWidth, img.clientHeight, 'cover');
+}
+
 // 올린 사진(img) 위 위치
 export function boxToRectOnImage(box, img) {
   if (!img) return null;
