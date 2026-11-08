@@ -412,14 +412,19 @@ function pickProvider() {
   return ['openai', 'openrouter', 'gemini'].find((k) => has[k]) || null;
 }
 
-export default async function handler(req, res) {
+async function handle(req, res) {
   if (req.method !== 'POST') {
     res.status(405).json({ error: 'POST만 지원해요' });
     return;
   }
 
-  const { image, goal = '', history = [], answers: rawAnswers = [], question = '', suggest = false, recover = false, locate = '', grid = null, lang = 'ko', mock = false } = req.body || {};
+  const { image, goal = '', history: rawHistory = [], answers: rawAnswers = [], question = '', suggest = false, recover = false, locate = '', grid = null, lang = 'ko', mock = false } = req.body || {};
   const provider = pickProvider();
+  // 이상한 값이 와도 멈추지 않게 정리 (빈 칸·문자열이 아닌 값 제거)
+  const history = (Array.isArray(rawHistory) ? rawHistory : [])
+    .filter((h) => h && typeof h === 'object')
+    .slice(-12)
+    .map((h) => ({ step: String(h.step ?? '').slice(0, 60), instruction: String(h.instruction ?? '').slice(0, 200) }));
   const answers = (Array.isArray(rawAnswers) ? rawAnswers : [])
     .filter((x) => x && x.q && x.a)
     .slice(0, 10)
@@ -445,19 +450,18 @@ export default async function handler(req, res) {
     return;
   }
 
-  const langName = LANG_NAME[lang] || LANG_NAME.ko;
-  const g = grid && Number(grid.cols) > 0 && Number(grid.rows) > 0 ? { cols: Number(grid.cols), rows: Number(grid.rows) } : null;
-  const prompt = isLocate
-    ? LOCATE_PROMPT({ target: String(locate).slice(0, 60), grid: g })
-    : isSuggest
-    ? SUGGEST_PROMPT({ langName })
-    : isAsk
-      ? ASK_PROMPT({ goal, question, langName, grid: g })
-      : isRecover
-      ? RECOVER_PROMPT({ goal, history, answers, langName, grid: g })
-      : GUIDE_PROMPT({ goal, history, answers, langName, grid: g });
-
   try {
+    const langName = LANG_NAME[lang] || LANG_NAME.ko;
+    const g = grid && Number(grid.cols) > 0 && Number(grid.rows) > 0 ? { cols: Number(grid.cols), rows: Number(grid.rows) } : null;
+    const prompt = isLocate
+      ? LOCATE_PROMPT({ target: String(locate).slice(0, 60), grid: g })
+      : isSuggest
+      ? SUGGEST_PROMPT({ langName })
+      : isAsk
+        ? ASK_PROMPT({ goal, question, langName, grid: g })
+        : isRecover
+        ? RECOVER_PROMPT({ goal, history, answers, langName, grid: g })
+        : GUIDE_PROMPT({ goal, history, answers, langName, grid: g });
     const text =
       provider === 'gemini'
         ? await askGemini({ apiKey: process.env.GEMINI_API_KEY, prompt, image })
@@ -477,5 +481,17 @@ export default async function handler(req, res) {
       code: err?.status || null,
       detail: String(err?.detail || err).slice(0, 500),
     });
+  }
+}
+
+// 어떤 예상 못 한 오류가 나도 서버가 멈추지 않고, 화면에 원인을 보여줄 수 있게
+export default async function handler(req, res) {
+  try {
+    await handle(req, res);
+  } catch (err) {
+    console.error('[콕콕 서버 오류]', err?.stack || err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: '서버에서 문제가 생겼어요. 잠시 후 다시 해주세요', code: 500, detail: String(err?.message || err).slice(0, 300) });
+    }
   }
 }
