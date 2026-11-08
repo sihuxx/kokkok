@@ -78,6 +78,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .text-input {
   min-height: 64px; width: 100%; border-radius: var(--radius-btn); border: 2px solid var(--line);
   padding: 0 16px; font-size: calc(21px * var(--fs)); font-family: inherit; color: var(--ink);
+  text-overflow: ellipsis;
 }
 
 /* 홈: 하고 싶은 일 말하기 */
@@ -179,7 +180,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .seg-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .seg-item {
   flex: 1 1 0; min-width: 88px; min-height: 56px; border-radius: 14px; border: 2px solid var(--line);
-  background: #fff; color: var(--ink); font-size: calc(18px * var(--fs)); font-weight: 600; padding: 0 10px;
+  background: #fff; color: var(--ink); font-size: calc(18px * var(--fs)); font-weight: 600; padding: 0 6px;
+  overflow-wrap: normal; line-height: 1.2; /* "English" 가 Englis/h 로 끊기지 않게 */
 }
 .seg-item.is-on { background: var(--main); border-color: var(--main); color: #fff; }
 .settings .hint { text-align: left; }
@@ -192,7 +194,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 
 /* 안내(카메라) 화면 */
 .guide { padding: 0; gap: 0; height: 100%; }
-.camera { position: relative; flex: 1 1 auto; width: 100%; min-height: 0; background: var(--camera-bg); overflow: hidden; }
+.camera { position: relative; flex: 1 1 auto; width: 100%; min-height: min(260px, 38vh); /* 작은 폰에서도 카메라 화면이 너무 작아지지 않게 */ background: var(--camera-bg); overflow: hidden; }
 .camera-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* 분석한 순간의 화면을 멈춰서 보여줌 → 표시가 그 위에 정확히 맞음 */
 .camera-still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; visibility: hidden; }
@@ -271,7 +273,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 
 /* 자막 영역 */
 .caption {
-  flex: none; width: 100%; background: #fff; border-top: 1px solid var(--line);
+  flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; background: #fff; border-top: 1px solid var(--line);
   padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px;
 }
 .caption--safe { border-top: 4px solid var(--confirm); }
@@ -284,7 +286,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .caption-warn { color: var(--confirm); font-weight: 700; }
 .hl { background: var(--hl-bg); color: var(--main-press); border-radius: 6px; padding: 0 6px; }
 .caption-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 8px; margin-top: 4px; }
-.caption-actions .btn { white-space: nowrap; }
+.caption-actions .btn { white-space: normal; line-height: 1.25; padding: 6px 12px; text-wrap: balance; }
 .busy-line { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--main-press); }
 .busy-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--main); animation: blink 1s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: 0.25; } }
@@ -358,7 +360,9 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--main); outl
 .onboard-actions { width: 100%; display: flex; gap: 10px; }
 .onboard-actions .btn-outline { flex: 0 0 34%; }
 .dots { display: flex; gap: 8px; }
-.dot { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 999px; background: var(--line); transition: width 0.2s ease; }
+.dot { position: relative; width: 10px; height: 10px; padding: 0; border: 0; border-radius: 999px; background: var(--line); transition: width 0.2s ease; }
+/* 점은 작아도 누르는 범위는 넉넉하게 */
+.dot::before { content: ''; position: absolute; inset: -17px -4px; }
 .dot.is-on { width: 28px; background: var(--main); }
 .source { margin: 0; font-size: 13px; color: var(--ink-sub); text-align: center; }
 
